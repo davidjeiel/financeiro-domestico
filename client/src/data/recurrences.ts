@@ -350,10 +350,84 @@ export const RECURRING_DELETE_SCOPES = ["this", "past_unpaid", "future", "all_un
 export const occurrenceKey = (t: Pick<Transaction, "recurrenceDate" | "transactionDate">) =>
   t.recurrenceDate ?? dateKey(t.transactionDate);
 
+const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth();
+const isInstallment = (t: Pick<Transaction, "installments">) => (t.installments ?? 1) > 1;
+
+/**
+ * Outras parcelas da mesma compra parcelada. Parcelas novas levam
+ * `installmentGroup`; nas antigas (sem ele), as irmãs são as de mesmo tipo,
+ * categoria, descrição, cartão e número de parcelas cujo mês bate com a
+ * posição (parcela k cai k − atual meses depois desta). Se duas compras
+ * iguais disputarem a mesma posição, fica a do mesmo dia do mês e, depois, a
+ * de id mais próximo do esperado (as parcelas são gravadas em sequência).
+ */
+export function installmentSiblings(s: SheetStore, t: Transaction): Transaction[] {
+  if (!isInstallment(t)) return [];
+  if (t.installmentGroup) {
+    return s.select(
+      "transactions",
+      x => x.userId === t.userId && x.installmentGroup === t.installmentGroup && x.id !== t.id
+    );
+  }
+  const current = t.currentInstallment ?? 1;
+  const candidates = s.select(
+    "transactions",
+    x =>
+      x.id !== t.id &&
+      x.userId === t.userId &&
+      !x.installmentGroup &&
+      !x.recurrenceGroup &&
+      x.type === t.type &&
+      x.category === t.category &&
+      (x.description ?? "") === (t.description ?? "") &&
+      (x.creditCardId ?? null) === (t.creditCardId ?? null) &&
+      x.installments === t.installments &&
+      (x.currentInstallment ?? 1) !== current &&
+      monthIndex(x.transactionDate) - monthIndex(t.transactionDate) === (x.currentInstallment ?? 1) - current
+  );
+  // Mais parecida primeiro: mesmo dia do mês (fins de mês curtos mudam pouco)
+  // e, depois, o id mais próximo do esperado.
+  const distance = (x: Transaction) => {
+    const k = x.currentInstallment ?? 1;
+    return [Math.abs(x.transactionDate.getDate() - t.transactionDate.getDate()), Math.abs(x.id - (t.id + (k - current)))];
+  };
+  const byPosition = new Map<number, Transaction>();
+  for (const x of candidates) {
+    const k = x.currentInstallment ?? 1;
+    const prev = byPosition.get(k);
+    if (!prev) {
+      byPosition.set(k, x);
+      continue;
+    }
+    const [dx, ix] = distance(x);
+    const [dp, ip] = distance(prev);
+    if (dx < dp || (dx === dp && ix < ip)) byPosition.set(k, x);
+  }
+  return Array.from(byPosition.values());
+}
+
+/** Tipo de série do lançamento: recorrência (fixa), parcelamento ou nenhuma. */
+export function seriesKindOf(t: Pick<Transaction, "recurrenceGroup" | "installments">): "recurrence" | "installment" | null {
+  if (t.recurrenceGroup) return "recurrence";
+  if (isInstallment(t)) return "installment";
+  return null;
+}
+
 function seriesAround(s: SheetStore, transactionId: number) {
   const t = s.find("transactions", x => x.id === transactionId);
   if (!t) throw new Error("Lançamento não encontrado.");
-  if (!t.recurrenceGroup) return { t, future: [] as Transaction[], past: [] as Transaction[] };
+  const kind = seriesKindOf(t);
+  if (kind === "installment") {
+    const current = t.currentInstallment ?? 1;
+    const others = installmentSiblings(s, t);
+    return {
+      t,
+      kind,
+      future: others.filter(x => (x.currentInstallment ?? 1) > current),
+      past: others.filter(x => (x.currentInstallment ?? 1) < current),
+    };
+  }
+  if (kind !== "recurrence") return { t, kind, future: [] as Transaction[], past: [] as Transaction[] };
   const key = occurrenceKey(t);
   const others = s.select(
     "transactions",
@@ -361,6 +435,7 @@ function seriesAround(s: SheetStore, transactionId: number) {
   );
   return {
     t,
+    kind,
     future: others.filter(x => occurrenceKey(x) > key),
     past: others.filter(x => occurrenceKey(x) <= key),
   };
@@ -368,16 +443,24 @@ function seriesAround(s: SheetStore, transactionId: number) {
 
 /** Quantos lançamentos cada opção de exclusão alcança (para a pergunta ao usuário). */
 export function recurringDeletePreview(s: SheetStore, transactionId: number) {
-  const { t, future, past } = seriesAround(s, transactionId);
+  const { t, kind, future, past } = seriesAround(s, transactionId);
+  const lastFuture = future.length
+    ? kind === "installment"
+      ? dateKey(future.reduce((a, b) => (a.transactionDate > b.transactionDate ? a : b)).transactionDate)
+      : future.map(occurrenceKey).sort().at(-1)!
+    : null;
   return {
-    recurring: !!t.recurrenceGroup,
+    recurring: kind === "recurrence",
+    kind,
     type: t.type,
     description: t.description || t.category,
+    currentInstallment: t.currentInstallment ?? 1,
+    installments: t.installments ?? 1,
     futureUnpaid: future.filter(x => !x.isPaid).length,
     futurePaid: future.filter(x => !!x.isPaid).length,
     pastUnpaid: past.filter(x => !x.isPaid).length,
     pastPaid: past.filter(x => !!x.isPaid).length,
-    lastFutureDate: future.length ? future.map(occurrenceKey).sort().at(-1)! : null,
+    lastFutureDate: lastFuture,
   };
 }
 
@@ -393,10 +476,10 @@ function removeTransactions(s: SheetStore, list: Transaction[]) {
 }
 
 export function deleteRecurring(s: SheetStore, transactionId: number, scope: RecurringDeleteScope) {
-  const { t, future, past } = seriesAround(s, transactionId);
-  const rule = ruleOfTransaction(s, t);
+  const { t, kind, future, past } = seriesAround(s, transactionId);
+  const rule = kind === "recurrence" ? ruleOfTransaction(s, t) : undefined;
 
-  if (scope === "this" || !t.recurrenceGroup) {
+  if (scope === "this" || !kind) {
     removeTransactions(s, [t]);
     skipOccurrence(s, t);
     return { removed: 1, keptPaid: 0, ended: false };

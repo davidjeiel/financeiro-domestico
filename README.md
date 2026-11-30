@@ -163,6 +163,8 @@ Os lançamentos (fora do cartão) entram na competência pela **data**, inclusiv
   - *Esta e as próximas* — remove as futuras não pagas e encerra a recorrência (futuras já pagas ficam).
   - *Todas as não pagas* — remove esta e todas as não pagas, anteriores e próximas, e encerra a recorrência; as pagas continuam no histórico. Se nada sobrar, a regra é apagada.
   Vínculos com receitas dos lançamentos removidos também saem. A exclusão em lote continua removendo só os lançamentos selecionados.
+- **Excluir uma parcela** pergunta da mesma forma: *Somente esta parcela*, *Esta e as próximas parcelas* ou *Todas as parcelas não pagas* (as pagas ficam). Parcelas novas guardam a compra em `Lancamentos.installmentGroup`; nas antigas, o app reconhece as irmãs pela descrição, categoria, cartão, número de parcelas e mês de cada uma.
+- O botão **Excluir** também fica no modal de edição do lançamento (ao lado de *Transferir*), com as mesmas perguntas.
 - A tela **Fixos/Parcelados** (`/recurring-installments`, fora do menu) lista as recorrências gravadas, com a próxima data e quantas estão estimadas; dá para **encerrar**. Séries antigas, criadas com data final, podem **continuar sem data final**.
 
 ---

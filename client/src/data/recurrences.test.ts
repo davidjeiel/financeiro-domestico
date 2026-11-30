@@ -37,7 +37,7 @@ const current = vi.hoisted(() => ({ store: null as unknown }));
 vi.mock("./session", () => ({ getStore: () => current.store }));
 
 import { SheetStore } from "./sheetStore";
-import { createRecurringTransactions, deleteTransaction, setRecurrence } from "./db";
+import { createInstallmentTransactions, createRecurringTransactions, deleteTransaction, setRecurrence } from "./db";
 import {
   applyFromOccurrence,
   continueSeries,
@@ -332,5 +332,104 @@ describe("excluir lançamento recorrente", () => {
     expect(s.select("transactions", t => t.type === "credit_card")).toHaveLength(0);
     expect(s.select("incomeAllocations")).toHaveLength(0);
     expect(s.select("invoices").every(i => Number(i.totalAmount) === 0)).toBe(true);
+  });
+});
+
+describe("excluir parcelas", () => {
+  beforeEach(() => fake.sheets.clear());
+
+  const parcels = (s: SheetStore) =>
+    s
+      .select("transactions", t => (t.installments ?? 1) > 1)
+      .sort((a, b) => (a.currentInstallment ?? 0) - (b.currentInstallment ?? 0))
+      .map(t => `${t.description} ${t.currentInstallment}/${t.installments}`);
+
+  it("parcelas novas: pergunta o alcance e remove esta e as próximas", async () => {
+    const s = await setup();
+    const created = await createInstallmentTransactions(1, {
+      type: "expense",
+      category: "Casa",
+      description: "Sofá",
+      totalAmount: "1000",
+      installments: 5,
+      firstDate: day(2026, 9, 15),
+    });
+    expect(new Set(created.map(t => t.installmentGroup)).size).toBe(1);
+    expect(created[0].installmentGroup).toBeTruthy();
+    s.update("transactions", t => t.id === created[0].id, { isPaid: 1 });
+
+    const third = created[2];
+    expect(recurringDeletePreview(s, third.id)).toMatchObject({
+      kind: "installment",
+      recurring: false,
+      currentInstallment: 3,
+      installments: 5,
+      futureUnpaid: 2,
+      pastUnpaid: 1,
+      pastPaid: 1,
+      lastFutureDate: "2027-01-15",
+    });
+
+    expect(deleteRecurring(s, third.id, "future")).toMatchObject({ removed: 3 });
+    expect(parcels(s)).toEqual(["Sofá 1/5", "Sofá 2/5"]);
+  });
+
+  it("todas as não pagas: as pagas ficam", async () => {
+    const s = await setup();
+    const created = await createInstallmentTransactions(1, {
+      type: "expense",
+      category: "Casa",
+      description: "Sofá",
+      totalAmount: "300",
+      installments: 3,
+      firstDate: day(2026, 9, 15),
+    });
+    s.update("transactions", t => t.id === created[0].id, { isPaid: 1 });
+    deleteRecurring(s, created[1].id, "all_unpaid");
+    expect(parcels(s)).toEqual(["Sofá 1/3"]);
+  });
+
+  it("parcelas antigas (sem grupo) são reconhecidas pela posição, sem misturar compras parecidas", async () => {
+    const s = await setup();
+    const comp = s.insert("competencies", { userId: 1, year: 2026, month: 9, name: "Setembro de 2026" });
+    const add = (description: string, k: number, date: Date) =>
+      s.insert("transactions", {
+        userId: 1,
+        competencyId: comp.id,
+        type: "expense",
+        category: "Casa",
+        description,
+        amount: "100",
+        transactionDate: date,
+        installments: 3,
+        currentInstallment: k,
+      });
+    // Duas compras iguais, de meses diferentes, e uma outra compra.
+    add("TV", 1, day(2026, 9, 15));
+    const tv2 = add("TV", 2, day(2026, 10, 15));
+    add("TV", 3, day(2026, 11, 15));
+    add("TV", 1, day(2026, 10, 3));
+    add("TV", 2, day(2026, 11, 3));
+    add("TV", 3, day(2026, 12, 3));
+    add("Geladeira", 3, day(2026, 11, 15));
+    // Mesma compra repetida no mesmo mês (dia 20): não pode levar a de dia 15.
+    add("TV", 1, day(2026, 9, 20));
+    add("TV", 2, day(2026, 10, 20));
+    add("TV", 3, day(2026, 11, 20));
+
+    expect(recurringDeletePreview(s, tv2.id)).toMatchObject({ kind: "installment", futureUnpaid: 1, pastUnpaid: 1 });
+    deleteRecurring(s, tv2.id, "future");
+    const left = s
+      .select("transactions", () => true)
+      .map(t => `${t.description} ${t.currentInstallment} ${t.transactionDate.getMonth() + 1}`)
+      .sort();
+    expect(left).toEqual(["Geladeira 3 11", "TV 1 10", "TV 1 9", "TV 1 9", "TV 2 10", "TV 2 11", "TV 3 11", "TV 3 12"]);
+  });
+
+  it("lançamento avulso não vira série", async () => {
+    const s = await setup();
+    const comp = s.insert("competencies", { userId: 1, year: 2026, month: 9, name: "Setembro de 2026" });
+    const t = s.insert("transactions", { userId: 1, competencyId: comp.id, type: "expense", category: "Casa", amount: "10", transactionDate: day(2026, 9, 1) });
+    expect(recurringDeletePreview(s, t.id)).toMatchObject({ kind: null, futureUnpaid: 0, pastUnpaid: 0 });
   });
 });

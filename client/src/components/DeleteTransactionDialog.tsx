@@ -35,15 +35,17 @@ export default function DeleteTransactionDialog({
 
     try {
       await deleteMutation.mutateAsync({ id: transactionId });
-      await utils.transaction.list.invalidate();
-      utils.allocation.invalidate();
-      utils.invoice.invalidate();
-      toast.success("Lançamento deletado com sucesso!");
+      await Promise.all([
+        utils.transaction.invalidate(),
+        utils.allocation.invalidate(),
+        utils.invoice.invalidate(),
+        utils.report.invalidate(),
+      ]);
+      toast.success("Lançamento excluído.");
       onSuccess();
       onClose();
     } catch (error) {
-      console.error("Erro ao deletar lançamento:", error);
-      toast.error("Erro ao deletar lançamento");
+      toast.error(error instanceof Error ? error.message : "Não foi possível excluir");
     }
   };
 
@@ -51,9 +53,9 @@ export default function DeleteTransactionDialog({
     <AlertDialog open={isOpen} onOpenChange={onClose}>
       <AlertDialogContent className="bg-card border-border text-card-foreground">
         <AlertDialogHeader>
-          <AlertDialogTitle>Deletar Lançamento</AlertDialogTitle>
+          <AlertDialogTitle>Excluir lançamento</AlertDialogTitle>
           <AlertDialogDescription className="text-muted-foreground">
-            Tem certeza que deseja deletar {transactionDescription}? Esta ação não pode ser desfeita.
+            Excluir {transactionDescription}? Não dá para desfazer. Vínculos com receitas também são removidos.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -61,11 +63,15 @@ export default function DeleteTransactionDialog({
             Cancelar
           </AlertDialogCancel>
           <AlertDialogAction
-            onClick={handleDelete}
+            onClick={event => {
+              // Mantém o diálogo aberto até terminar de excluir.
+              event.preventDefault();
+              void handleDelete();
+            }}
             disabled={deleteMutation.isPending}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {deleteMutation.isPending ? "Deletando..." : "Deletar"}
+            {deleteMutation.isPending ? "Excluindo..." : "Excluir"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -348,6 +348,8 @@ export async function createInstallmentTransactions(
   if (!(totalCents > 0)) throw new Error("Informe um valor total maior que zero.");
   const parts = splitInstallmentCents(totalCents, data.installments);
   const first = getCompetencyForTransaction(data.firstDate, card);
+  // Liga as parcelas entre si (para excluir esta e as próximas, por exemplo).
+  const installmentGroup = newInstallmentGroup();
 
   const created: Transaction[] = parts.map((cents, i) => {
     const transactionDate = addMonthsClamped(data.firstDate, i);
@@ -365,6 +367,7 @@ export async function createInstallmentTransactions(
       transactionDate,
       installments: data.installments,
       currentInstallment: i + 1,
+      installmentGroup,
       notes: data.notes ?? "",
       responsibleUserId: data.responsibleUserId ?? null,
       createdBy: data.createdBy ?? null,
@@ -407,6 +410,10 @@ export function resolveCompetencyForCreate(
 export function newRecurrenceGroup() {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   return "r" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function newInstallmentGroup() {
+  return "p" + newRecurrenceGroup().slice(1);
 }
 
 /**
