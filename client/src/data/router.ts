@@ -88,6 +88,7 @@ import {
 import { previewTransfer, transferTransactions } from "./transfer";
 import { fixedVsVariableReport, suggestRecurringSeries } from "./fixedExpenses";
 import { consolidateWorkspace } from "./allWorkspaces";
+import { buildCalendarEvents } from "./calendarEvents";
 import { GoogleApiError } from "./google";
 import {
   applyFromOccurrence,
@@ -291,6 +292,10 @@ export const appRouter = router({
       .query(({ ctx, input }) =>
         getCalendarEventsForYear(getDataUserId(), input.year)
       ),
+    /** Eventos por dia (cartão agrupado na fatura, no vencimento) — página Calendário. */
+    events: protectedProcedure
+      .input(z.object({ year: z.number().int() }))
+      .query(({ input }) => buildCalendarEvents(getStore(), getDataUserId(), input.year)),
   }),
 
   creditCard: router({
