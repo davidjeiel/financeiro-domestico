@@ -10,7 +10,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { trpc } from '@/lib/trpc';
 import { formatCurrency, formatDate } from '@/lib/formatting';
-import { ArrowRightLeft, Plus } from 'lucide-react';
+import { ArrowRightLeft, Plus, Trash2 } from 'lucide-react';
+import DeleteTransactionDialog from '@/components/DeleteTransactionDialog';
+import { RecurringDeleteDialog, isSeriesTransaction } from '@/components/RecurringDeleteDialog';
 import { TransferTransactionsDialog } from '@/components/workspace/TransferTransactionsDialog';
 import TransactionLinksManager from '@/components/TransactionLinksManager';
 import { ResponsibleSelect } from '@/components/workspace/ResponsibleSelect';
@@ -38,6 +40,8 @@ interface EditTransactionModalProps {
   transactionId: number | null;
   onClose: () => void;
   onSuccess: () => void;
+  /** Chamado depois de excluir o lançamento pelo botão Excluir do modal. */
+  onDeleted?: (id: number) => void;
 }
 
 export default function EditTransactionModal({
@@ -45,6 +49,7 @@ export default function EditTransactionModal({
   transactionId,
   onClose,
   onSuccess,
+  onDeleted,
 }: EditTransactionModalProps) {
   const [formData, setFormData] = useState({
     description: '',
@@ -61,6 +66,7 @@ export default function EditTransactionModal({
 
   const [isLoading, setIsLoading] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
   const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryColor, setNewCategoryColor] = useState('#3b82f6');
@@ -96,6 +102,12 @@ export default function EditTransactionModal({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível encerrar');
     }
+  };
+  const handleDeleted = () => {
+    setShowDelete(false);
+    if (transactionId) onDeleted?.(transactionId);
+    onSuccess();
+    onClose();
   };
   const setAllocationsMutation = trpc.allocation.set.useMutation();
   const workspaceId = useActiveWorkspaceId();
@@ -566,17 +578,32 @@ export default function EditTransactionModal({
             </div>
 
             {/* Footer fixo */}
-            <div className="flex gap-2 justify-end px-6 py-4 border-t border-white/10 bg-black/20 shrink-0">
+            <div className="flex flex-wrap gap-2 justify-end px-6 py-4 border-t border-white/10 bg-black/20 shrink-0">
               {transactionId && (
-                <Button
-                  variant="ghost"
-                  className="mr-auto"
-                  title="Transferir para outra área de trabalho"
-                  onClick={() => setShowTransfer(true)}
-                >
-                  <ArrowRightLeft className="w-4 h-4 mr-1" />
-                  Transferir
-                </Button>
+                <div className="mr-auto flex gap-1">
+                  <Button
+                    variant="ghost"
+                    className="text-red-500 hover:text-red-400 hover:bg-red-500/10"
+                    title={
+                      isSeriesTransaction(transaction)
+                        ? 'Excluir — pergunta se é só este ou também os próximos'
+                        : 'Excluir este lançamento'
+                    }
+                    onClick={() => setShowDelete(true)}
+                    disabled={!transaction || isLoading}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" />
+                    Excluir
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    title="Transferir para outra área de trabalho"
+                    onClick={() => setShowTransfer(true)}
+                  >
+                    <ArrowRightLeft className="w-4 h-4 mr-1" />
+                    Transferir
+                  </Button>
+                </div>
               )}
               <Button variant="outline" onClick={onClose}>
                 Cancelar
@@ -588,6 +615,20 @@ export default function EditTransactionModal({
           </>
         )}
       </DialogContent>
+      {/* Recorrente ou parcelado: pergunta o alcance; avulso: só confirma. */}
+      <RecurringDeleteDialog
+        open={showDelete && isSeriesTransaction(transaction)}
+        transactionId={transactionId}
+        onClose={() => setShowDelete(false)}
+        onDeleted={handleDeleted}
+      />
+      <DeleteTransactionDialog
+        isOpen={showDelete && !isSeriesTransaction(transaction)}
+        transactionId={transactionId}
+        transactionDescription={transaction ? `"${transaction.description || transaction.category}"` : undefined}
+        onClose={() => setShowDelete(false)}
+        onSuccess={handleDeleted}
+      />
       <TransferTransactionsDialog
         open={showTransfer}
         ids={transactionId ? [transactionId] : []}

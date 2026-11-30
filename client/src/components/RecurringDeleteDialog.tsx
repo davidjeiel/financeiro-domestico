@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Loader2, Repeat } from "lucide-react";
+import { AlertTriangle, Layers, Loader2, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,11 @@ interface Props {
   onDeleted: () => void;
 }
 
+/** Recorrente ou parcelado: a exclusão pergunta o alcance (só este, os próximos…). */
+export function isSeriesTransaction(t: { recurrenceGroup?: string | null; installments?: number | null } | null | undefined) {
+  return !!t && (!!t.recurrenceGroup || (t.installments ?? 1) > 1);
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const br = (key: string) => {
   const [y, m, d] = key.split("-").map(Number);
@@ -30,7 +35,8 @@ const br = (key: string) => {
 /**
  * Pergunta o alcance da exclusão de um lançamento recorrente: só este; este e
  * os anteriores não pagos; este e os próximos (encerra a recorrência); ou
- * todos os não pagos (encerra também).
+ * todos os não pagos (encerra também). Para uma parcela: só esta, esta e as
+ * próximas, ou todas as parcelas não pagas.
  */
 export function RecurringDeleteDialog({ transactionId, open, onClose, onDeleted }: Props) {
   const utils = trpc.useUtils();
@@ -50,8 +56,45 @@ export function RecurringDeleteDialog({ transactionId, open, onClose, onDeleted 
   const unpaidWordPl = income ? "não recebidas" : "não pagas";
   const paidWordPl = income ? "recebidas" : "pagas";
 
-  const options: { value: Scope; title: string; detail: string; count: number }[] = preview
-    ? [
+  const installment = preview?.kind === "installment";
+  const options: { value: Scope; title: string; detail: string; count: number }[] = !preview
+    ? []
+    : installment
+      ? [
+          {
+            value: "this",
+            title: `Somente esta parcela (${preview.currentInstallment}/${preview.installments})`,
+            detail: "As outras parcelas continuam como estão.",
+            count: 1,
+          },
+          {
+            value: "future",
+            title: "Esta e as próximas parcelas",
+            detail:
+              (preview.futureUnpaid > 0
+                ? `Remove também ${plural(preview.futureUnpaid, `parcela seguinte ${unpaidWord}`, `parcelas seguintes ${unpaidWordPl}`)}` +
+                  (preview.lastFutureDate ? ` (até ${br(preview.lastFutureDate)})` : "") +
+                  "."
+                : "Não há parcelas seguintes não pagas.") +
+              (preview.futurePaid > 0
+                ? ` ${plural(preview.futurePaid, "seguinte já paga fica", "seguintes já pagas ficam")}.`
+                : "") +
+              (preview.pastUnpaid + preview.pastPaid > 0 ? " As anteriores continuam." : ""),
+            count: 1 + preview.futureUnpaid,
+          },
+          {
+            value: "all_unpaid",
+            title: "Todas as parcelas não pagas",
+            detail:
+              `Remove esta e todas as parcelas ${unpaidWordPl}, anteriores e seguintes ` +
+              `(${plural(preview.pastUnpaid, "anterior", "anteriores")} e ${plural(preview.futureUnpaid, "seguinte", "seguintes")}).` +
+              (preview.pastPaid + preview.futurePaid > 0
+                ? ` ${plural(preview.pastPaid + preview.futurePaid, "paga continua", "pagas continuam")} no histórico.`
+                : ""),
+            count: 1 + preview.futureUnpaid + preview.pastUnpaid,
+          },
+        ]
+      : [
         {
           value: "this",
           title: "Somente esta",
@@ -95,8 +138,7 @@ export function RecurringDeleteDialog({ transactionId, open, onClose, onDeleted 
               : ""),
           count: 1 + preview.futureUnpaid + preview.pastUnpaid,
         },
-      ]
-    : [];
+      ];
 
   const selected = options.find(o => o.value === scope);
 
@@ -124,11 +166,17 @@ export function RecurringDeleteDialog({ transactionId, open, onClose, onDeleted 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Repeat className="w-5 h-5 text-primary" />
-            Excluir {income ? "receita" : "despesa"} recorrente
+            {installment ? <Layers className="w-5 h-5 text-primary" /> : <Repeat className="w-5 h-5 text-primary" />}
+            {installment
+              ? `Excluir ${preview?.type === "credit_card" ? "compra" : "despesa"} parcelada`
+              : `Excluir ${income ? "receita" : "despesa"} recorrente`}
           </DialogTitle>
           <DialogDescription>
-            {preview ? <>"{preview.description}" se repete. O que você quer excluir?</> : "Carregando…"}
+            {!preview
+              ? "Carregando…"
+              : installment
+                ? <>"{preview.description}" está em {preview.installments} parcelas. O que você quer excluir?</>
+                : <>"{preview.description}" se repete. O que você quer excluir?</>}
           </DialogDescription>
         </DialogHeader>
 

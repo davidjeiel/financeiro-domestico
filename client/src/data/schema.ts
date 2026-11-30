@@ -113,6 +113,8 @@ export const tables = {
       recurrenceDate: text(),
       // 1 = valor estimado (gerado pela regra), até o usuário confirmar o valor real.
       isEstimated: int(0),
+      // Identifica as parcelas da mesma compra/despesa parcelada.
+      installmentGroup: text(),
       ...timestamps,
     },
   },
@@ -369,6 +371,7 @@ export type Transaction = {
   sortOrder: number | null;
   recurrenceDate: string | null;
   isEstimated: number;
+  installmentGroup: string | null;
 } & Timestamps;
 
 export type Invoice = {

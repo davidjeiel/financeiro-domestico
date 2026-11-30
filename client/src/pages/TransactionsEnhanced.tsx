@@ -41,7 +41,7 @@ import EditTransactionModal from "@/components/EditTransactionModal";
 import SavedFiltersSelector, { type AppliedSavedFilter } from "@/components/SavedFiltersSelector";
 import { PaymentStatusIcon, PaymentStatusUnknown, paymentStatusOf } from "@/components/PaymentStatusIcon";
 import { CARD_ROW_CLASS, cardRowStyle } from "@/lib/cardTint";
-import { RecurringDeleteDialog } from "@/components/RecurringDeleteDialog";
+import { RecurringDeleteDialog, isSeriesTransaction } from "@/components/RecurringDeleteDialog";
 import {
   applyFilterCriteria,
   countCriteria,
@@ -1274,9 +1274,10 @@ export default function TransactionsEnhanced() {
     ].filter((c): c is string => !!c))
   ).sort((a, b) => a.localeCompare(b, "pt-BR"));
 
+  // Recorrente ou parcelado: pergunta se exclui só este, os próximos etc.
   const deletingIsRecurring =
     deletingTransactionId != null &&
-    !!transactions?.find(t => t.id === deletingTransactionId)?.recurrenceGroup;
+    isSeriesTransaction(transactions?.find(t => t.id === deletingTransactionId));
 
   const hasActiveFilters =
     !!filterStartDate || !!filterEndDate ||
@@ -2245,6 +2246,7 @@ export default function TransactionsEnhanced() {
             utils.allocation.invalidate();
             utils.invoice.invalidate();
           }}
+          onDeleted={id => setSelectedTransactionIds(ids => ids.filter(x => x !== id))}
         />
 
         {/* Individual Delete Modal */}
