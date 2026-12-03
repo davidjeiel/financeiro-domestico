@@ -37,7 +37,7 @@ export function PeriodTotalsCards({
   byDay: Map<string, DayTotals>;
   now: Date;
   loading?: boolean;
-  /** Clique no card (ex.: levar o calendário para o período). */
+  /** Clique no card (ex.: abrir os lançamentos do período). */
   onSelect?: (period: Period) => void;
 }) {
   const periods = useMemo(() => periodRanges(now), [now]);
@@ -51,8 +51,10 @@ export function PeriodTotalsCards({
         return (
           <Tag
             key={p.id}
-            {...(onSelect ? { type: "button" as const, onClick: () => onSelect(p) } : {})}
-            className="glass group @container relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl p-3.5 text-left transition hover:border-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+            {...(onSelect
+              ? { type: "button" as const, onClick: () => onSelect(p), title: `Ver lançamentos: ${title.toLowerCase()}` }
+              : {})}
+            className={`glass group @container relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl p-3.5 text-left transition hover:border-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5 ${onSelect ? "cursor-pointer" : ""}`}
           >
             <FlowIllustration className="pointer-events-none absolute -right-3 top-6 -z-10 hidden h-24 w-28 text-primary/70 opacity-60 transition-opacity group-hover:opacity-90 @[13rem]:block" />
 

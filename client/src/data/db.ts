@@ -484,6 +484,42 @@ export async function updateTransaction(id: number, updates: Insert<"transaction
   return { success: true } as const;
 }
 
+/**
+ * Marca vários lançamentos como pagos (ou em aberto) de uma vez, com uma só
+ * gravação na planilha. Compras no cartão ficam de fora: o pagamento delas é
+ * feito na fatura. Os que já estão na situação pedida não mudam (a data de
+ * pagamento original é mantida).
+ */
+export async function markTransactionsAsPaid(ids: readonly number[], isPaid: boolean) {
+  const s = getStore();
+  let updated = 0;
+  let skippedCards = 0;
+  let unchanged = 0;
+  const paidDate = isPaid ? new Date() : null;
+  for (const id of Array.from(new Set(ids))) {
+    const current = s.find("transactions", t => t.id === id);
+    if (!current) continue;
+    if (current.type === "credit_card") {
+      skippedCards += 1;
+      continue;
+    }
+    if ((current.isPaid === 1) === isPaid) {
+      unchanged += 1;
+      continue;
+    }
+    s.update("transactions", t => t.id === id, {
+      isPaid: isPaid ? 1 : 0,
+      paidDate,
+      // Pagar confirma o valor (deixa de ser estimado).
+      ...(isPaid ? { isEstimated: 0 } : {}),
+    });
+    cleanupAllocationsAfterUpdate(s, id);
+    updated += 1;
+  }
+  if (updated > 0) await s.commit();
+  return { updated, skippedCards, unchanged };
+}
+
 export async function deleteTransaction(id: number) {
   const s = getStore();
   const before = s.find("transactions", t => t.id === id);

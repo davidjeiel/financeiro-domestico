@@ -33,7 +33,8 @@ export default function AllWorkspaces() {
     { enabled: period.year !== null, staleTime: 60_000, placeholderData: prev => prev }
   );
 
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const utils = trpc.useUtils();
+  const setDisplayed = trpc.workspace.setDisplayed.useMutation();
   const [query, setQuery] = useState("");
   const [type, setType] = useState<TxType | "all">("all");
 
@@ -47,11 +48,11 @@ export default function AllWorkspaces() {
   const rows = useMemo(
     () =>
       areas
-        .filter(w => !hidden.has(w.id))
+        .filter(w => w.displayed)
         .flatMap(w => w.rows)
         .filter(r => (type === "all" || r.type === type) && matchesDescription(r.description, query))
         .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime()),
-    [areas, hidden, type, query]
+    [areas, type, query]
   );
 
   const totals = rows.reduce(
@@ -65,13 +66,18 @@ export default function AllWorkspaces() {
   );
   const balance = totals.income - totals.expense - totals.creditCard;
 
-  const toggleArea = (id: string) =>
-    setHidden(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // Mostrar/esconder fica salvo: vale também para o seletor de áreas.
+  const toggleArea = async (id: string) => {
+    const hiddenIds = areas.filter(w => (w.id === id ? w.displayed : !w.displayed)).map(w => w.id);
+    try {
+      const list = await setDisplayed.mutateAsync({ hiddenIds });
+      utils.workspace.list.setData(undefined, list);
+      await utils.workspace.allTransactions.invalidate();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar a escolha");
+    }
+  };
+  const displayedCount = areas.filter(w => w.displayed).length;
 
   const openArea = async (id: string, isActive: boolean) => {
     try {
@@ -92,7 +98,10 @@ export default function AllWorkspaces() {
       : paymentStatusOf(r.isPaid, r.type === "expense" ? r.dueDate : null);
 
   return (
-    <DashboardLayoutCustom title="Todas as áreas">
+    <DashboardLayoutCustom
+      title="Todas as áreas"
+      workspaceLabel={areas.length ? `${displayedCount} de ${areas.length} áreas` : null}
+    >
       <div className="space-y-5 pb-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PeriodToolbar
@@ -135,7 +144,9 @@ export default function AllWorkspaces() {
           <div className="flex items-center gap-2 mb-3">
             <Layers className="w-4 h-4 text-primary" />
             <h2 className="font-semibold">Áreas de trabalho</h2>
-            <span className="text-xs text-muted-foreground">clique para mostrar ou esconder</span>
+            <span className="text-xs text-muted-foreground">
+              clique para mostrar ou esconder (a escolha fica salva e vale também para o seletor de áreas)
+            </span>
           </div>
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
@@ -144,7 +155,7 @@ export default function AllWorkspaces() {
           ) : (
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
               {areas.map(w => {
-                const off = hidden.has(w.id);
+                const off = !w.displayed;
                 const color = colorOf.get(w.id);
                 return (
                   <div
@@ -156,9 +167,12 @@ export default function AllWorkspaces() {
                     <button
                       type="button"
                       onClick={() => toggleArea(w.id)}
+                      disabled={setDisplayed.isPending || (w.isActive && !off)}
                       aria-pressed={!off}
-                      className="flex flex-1 items-start gap-2 text-left min-w-0"
-                      title={off ? "Mostrar esta área" : "Esconder esta área"}
+                      className="flex flex-1 items-start gap-2 text-left min-w-0 disabled:cursor-default"
+                      title={
+                        w.isActive ? "A área ativa é sempre exibida" : off ? "Mostrar esta área" : "Esconder esta área"
+                      }
                     >
                       <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: color }} />
                       <span className="min-w-0">
@@ -167,7 +181,9 @@ export default function AllWorkspaces() {
                           <span className="truncate">{w.name}</span>
                           {w.isActive && <span className="text-[10px] uppercase text-primary">ativa</span>}
                         </span>
-                        {w.error ? (
+                        {off ? (
+                          <span className="block text-xs text-muted-foreground">oculta · clique para exibir</span>
+                        ) : w.error ? (
                           <span className="flex items-start gap-1 text-xs text-amber-500">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {w.error}
                           </span>

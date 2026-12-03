@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { ChevronRight } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -7,9 +7,10 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/formatting";
 import { calculateInvoiceDates } from "@/data/competencyLogic";
-import { monthRange, readViewMode, saveViewMode, type ViewMode } from "@/lib/transactionView";
-import { buildTransactionsUrl, type LinkFilters } from "@/lib/transactionFilters";
-import { startOfMonth } from "date-fns";
+import { buildTransactionsUrl, toDateParam, type LinkFilters } from "@/lib/transactionFilters";
+import { isSameMonth, startOfMonth } from "date-fns";
+import { usePeriodNavigation } from "@/hooks/usePeriodNavigation";
+import { PeriodToolbar } from "@/components/PeriodToolbar";
 import { dailyTotals, dateKey, periodRanges, yearsFor } from "@/lib/periodTotals";
 import { PeriodTotalsCards } from "@/components/dashboard/PeriodTotalsCards";
 import { TransactionsCalendar } from "@/components/dashboard/TransactionsCalendar";
@@ -18,29 +19,20 @@ type CardTotals = { total: number; paid: number; count: number; dueDate: Date | 
 
 export default function Dashboard() {
   const [, navigate] = useLocation();
-  // Mesma visão da tela de lançamentos (a escolha é compartilhada), para os
-  // valores daqui baterem com o que aparece ao clicar.
-  const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
-  const changeViewMode = (mode: ViewMode) => {
-    setViewMode(mode);
-    saveViewMode(mode);
-  };
-
-  const { data: currentCompetency, isLoading: competencyLoading } =
-    trpc.competency.current.useQuery();
-  const range =
-    viewMode === "monthly" && currentCompetency
-      ? monthRange(currentCompetency.year, currentCompetency.month)
-      : null;
+  // Mês navegável. A visão (Competência/Mensal) é a mesma da tela de
+  // lançamentos (a escolha é compartilhada), para os valores daqui baterem com
+  // o que aparece ao clicar.
+  const period = usePeriodNavigation();
+  const { viewMode, range, competency } = period;
 
   const { data: transactions, isLoading: transactionsLoading } =
     trpc.transaction.list.useQuery(
       {
-        competencyId: currentCompetency?.id || 0,
+        competencyId: competency?.id || 0,
         startDate: range?.start,
         endDate: range?.end,
       },
-      { enabled: !!currentCompetency }
+      { enabled: !!competency }
     );
 
   const { data: creditCards } = trpc.creditCard.list.useQuery();
@@ -53,6 +45,13 @@ export default function Dashboard() {
   const now = useMemo(() => new Date(), []);
   const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(now));
   const [selectedDay, setSelectedDay] = useState(now);
+  // Trocou o mês do dashboard: o calendário acompanha (hoje, se for o mês atual).
+  useEffect(() => {
+    if (period.year === null || period.month === null) return;
+    const first = new Date(period.year, period.month - 1, 1);
+    setCalendarMonth(prev => (isSameMonth(prev, first) ? prev : first));
+    setSelectedDay(prev => (isSameMonth(prev, first) ? prev : isSameMonth(now, first) ? now : first));
+  }, [period.year, period.month, now]);
   const years = useMemo(() => {
     const set = new Set(yearsFor(periodRanges(now)));
     set.add(calendarMonth.getFullYear());
@@ -74,7 +73,18 @@ export default function Dashboard() {
       .sort((a, b) => (a.type === "income" ? -1 : 0) - (b.type === "income" ? -1 : 0));
   }, [yearTransactions, selectedDay]);
 
-  const goTo = (filters: LinkFilters) => navigate(buildTransactionsUrl({ ...filters, visao: viewMode }));
+  /** Abre Lançamentos com o recorte do card: mês e visão do dashboard + filtros. */
+  const goTo = (filters: LinkFilters) =>
+    navigate(
+      buildTransactionsUrl({
+        visao: viewMode,
+        ...(period.year !== null && period.month !== null ? { ano: period.year, mes: period.month } : {}),
+        ...filters,
+      })
+    );
+  /** Intervalo de datas (cards de hoje/semana/mês/ano e dia do calendário). */
+  const goToDates = (start: Date, end: Date) =>
+    navigate(buildTransactionsUrl({ de: toDateParam(start), ate: toDateParam(end) }));
 
   /**
    * Fatura de cada cartão = soma das compras listadas no período (as mesmas da
@@ -141,7 +151,7 @@ export default function Dashboard() {
     return grouped;
   }, [transactions]);
 
-  if (competencyLoading) {
+  if (period.year === null) {
     return (
       <DashboardLayoutCustom>
         <div className="space-y-6">
@@ -153,31 +163,21 @@ export default function Dashboard() {
   }
 
   return (
-    <DashboardLayoutCustom title={`Dashboard - ${currentCompetency?.name}`}>
+    <DashboardLayoutCustom title="Dashboard">
       <div className="space-y-5 sm:space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="hidden sm:block text-sm text-muted-foreground">
-            Clique em um card para ver os lançamentos correspondentes.
+          <PeriodToolbar
+            viewMode={viewMode}
+            onViewModeChange={period.setViewMode}
+            title={period.title}
+            subtitle={period.subtitle}
+            onPrev={period.goPrev}
+            onNext={period.goNext}
+            onCurrent={period.goCurrent}
+          />
+          <p className="hidden md:block text-sm text-muted-foreground">
+            Clique em um card para ver os lançamentos daquele recorte.
           </p>
-          <div role="radiogroup" aria-label="Período do resumo" className="glass inline-flex rounded-lg p-0.5 ml-auto">
-            {([
-              ["competency", "Competência"],
-              ["monthly", "Mensal"],
-            ] as const).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                role="radio"
-                aria-checked={viewMode === mode}
-                onClick={() => changeViewMode(mode)}
-                className={`px-3 py-1 text-sm rounded transition-colors ${
-                  viewMode === mode ? "bg-white/10 shadow-sm font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Resumo do período + calendário à direita */}
@@ -217,11 +217,17 @@ export default function Dashboard() {
             dayTransactions={selectedDayTransactions}
             today={now}
             loading={yearsLoading}
+            onOpenDay={day => goToDates(day, day)}
           />
         </section>
 
         {/* Totais de hoje, da semana, do mês e do ano */}
-        <PeriodTotalsCards byDay={byDay} now={now} loading={yearsLoading} />
+        <PeriodTotalsCards
+          byDay={byDay}
+          now={now}
+          loading={yearsLoading}
+          onSelect={p => goToDates(p.start, p.end)}
+        />
 
         {/* Category Breakdown */}
         {Object.keys(transactionsByCategory).length > 0 && (
@@ -310,7 +316,7 @@ export default function Dashboard() {
                       </div>
                       <CardInvoiceSummary
                         totals={cardTotals.get(card.id)}
-                        label="Fatura do mês"
+                        label="Fatura do período"
                       />
                     </div>
                   </button>

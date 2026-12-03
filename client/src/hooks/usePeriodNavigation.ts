@@ -17,9 +17,10 @@ export const monthTitle = (year: number, month: number) => `${MONTHS[month - 1]}
 
 /**
  * Mês navegável + visão Competência/Mensal (a escolha fica salva em
- * `storageKey`). Começa na competência atual.
+ * `storageKey`; sem ela, é a mesma escolha da tela de lançamentos). Começa na
+ * competência atual.
  */
-export function usePeriodNavigation(storageKey: string) {
+export function usePeriodNavigation(storageKey?: string) {
   const { data: currentCompetency } = trpc.competency.current.useQuery();
   const [viewMode, setViewModeState] = useState<ViewMode>(() => readViewMode(storageKey));
   const [nav, setNav] = useState<{ year: number; month: number } | null>(null);

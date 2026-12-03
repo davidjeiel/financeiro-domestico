@@ -153,9 +153,10 @@ export default function TransactionsEnhanced() {
     saveViewMode(mode);
   };
 
-  // Period navigation state — null until currentCompetency loads
-  const [navYear, setNavYear] = useState<number | null>(null);
-  const [navMonth, setNavMonth] = useState<number | null>(null);
+  // Period navigation state — null until currentCompetency loads. Vindo do
+  // dashboard, abre no mês que ele estava mostrando.
+  const [navYear, setNavYear] = useState<number | null>(linkFilters.ano ?? null);
+  const [navMonth, setNavMonth] = useState<number | null>(linkFilters.mes ?? null);
 
   // Initialise nav from currentCompetency on first load
   useEffect(() => {
@@ -173,8 +174,8 @@ export default function TransactionsEnhanced() {
   const activeCompetency = navCompetency ?? currentCompetency;
   const isCurrentPeriod =
     navYear === currentCompetency?.year && navMonth === currentCompetency?.month;
-  const [filterStartDate, setFilterStartDate] = useState<string>("");
-  const [filterEndDate, setFilterEndDate] = useState<string>("");
+  const [filterStartDate, setFilterStartDate] = useState<string>(linkFilters.de ?? "");
+  const [filterEndDate, setFilterEndDate] = useState<string>(linkFilters.ate ?? "");
 
   const goPrev = () => {
     if (navYear === null || navMonth === null) return;
@@ -266,6 +267,32 @@ export default function TransactionsEnhanced() {
     onError: () => {
       toast.error("Erro ao atualizar status de pagamento");
     },
+  });
+
+  // Seleção em lote: marca vários como pagos (ou em aberto) de uma vez.
+  const markManyAsPaidMutation = trpc.transaction.markManyAsPaid.useMutation({
+    onSuccess: ({ updated, skippedCards, unchanged }, { isPaid }) => {
+      utils.transaction.list.invalidate();
+      utils.calendar.invalidate();
+      utils.allocation.invalidate();
+      const one = (n: number) => n === 1;
+      const parts = [
+        updated === 0
+          ? "Nenhum lançamento mudou"
+          : isPaid
+            ? `${updated} ${one(updated) ? "lançamento marcado como pago" : "lançamentos marcados como pagos"}`
+            : `${updated} ${one(updated) ? "lançamento voltou" : "lançamentos voltaram"} para em aberto`,
+      ];
+      if (unchanged > 0) parts.push(`${unchanged} ${one(unchanged) ? "já estava" : "já estavam"} assim`);
+      if (skippedCards > 0) {
+        parts.push(
+          `${skippedCards} ${one(skippedCards) ? "compra no cartão ficou" : "compras no cartão ficaram"} de fora (pague pela fatura)`
+        );
+      }
+      (updated > 0 ? toast.success : toast.info)(parts.join(" · "));
+      setSelectedTransactionIds([]);
+    },
+    onError: () => toast.error("Erro ao atualizar a situação dos lançamentos selecionados"),
   });
 
   const [open, setOpen] = useState(false);
@@ -368,7 +395,8 @@ export default function TransactionsEnhanced() {
     const fromUrl = linkFilters.filtro ? savedFilterList.find(f => f.id === linkFilters.filtro) : undefined;
     const noOtherFilter =
       !linkFilters.tipo && !linkFilters.situacao && !linkFilters.cartao && !linkFilters.categoria &&
-      !linkFilters.natureza && countCriteria(advancedFilters) === 0;
+      !linkFilters.natureza && !linkFilters.de && !linkFilters.ate &&
+      countCriteria(advancedFilters) === 0;
     const chosen = fromUrl ?? (noOtherFilter ? savedFilterList.find(f => f.isDefault === 1) : undefined);
     if (!chosen) return;
     applySavedFilter({ id: chosen.id, name: chosen.name, ...savedFilterToState(chosen) });
@@ -2196,6 +2224,9 @@ export default function TransactionsEnhanced() {
           onEdit={() => setShowBulkEdit(true)}
           onDelete={() => setShowBulkDelete(true)}
           onTransfer={() => setShowTransfer(true)}
+          onMarkPaid={() => markManyAsPaidMutation.mutate({ ids: selectedTransactionIds, isPaid: true })}
+          onMarkUnpaid={() => markManyAsPaidMutation.mutate({ ids: selectedTransactionIds, isPaid: false })}
+          markingPaid={markManyAsPaidMutation.isPending}
         />
 
         {/* Transferir para outra área de trabalho */}

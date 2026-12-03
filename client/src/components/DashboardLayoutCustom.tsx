@@ -1,14 +1,22 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Menu, X, LogOut, Settings, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Menu, X, LogOut, Settings, PanelLeftClose, PanelLeftOpen, User, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { WorkspaceSwitcher } from "@/components/workspace/WorkspaceSwitcher";
+import { trpc } from "@/lib/trpc";
 
 interface DashboardLayoutCustomProps {
   children: React.ReactNode;
   title?: string;
+  /**
+   * O que aparece ao lado do título no lugar da área de trabalho ativa (ex.:
+   * "3 áreas" em Todas as áreas). `null` esconde.
+   */
+  workspaceLabel?: string | null;
 }
+
+const APP_NAME = "Financeiro";
 
 /** Abaixo deste tamanho (celulares e tablets em pé) o menu vira uma gaveta. */
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -63,8 +71,19 @@ const NAV_ITEMS = [
 export default function DashboardLayoutCustom({
   children,
   title = "Controle Financeiro",
+  workspaceLabel,
 }: DashboardLayoutCustomProps) {
   const { user, logout, login, error, isAuthenticated, loading } = useAuth();
+  // Área de trabalho exibida: vai no título da página e na aba do navegador.
+  const { data: activeWorkspace } = trpc.workspace.active.useQuery(undefined, {
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+  const areaName = workspaceLabel === undefined ? activeWorkspace?.name : workspaceLabel;
+  const AreaIcon = workspaceLabel === undefined && activeWorkspace?.kind !== "shared" ? User : Users;
+  useEffect(() => {
+    document.title = [title, areaName, APP_NAME].filter(Boolean).join(" · ");
+  }, [title, areaName]);
   const isDesktop = useIsDesktop();
   // No desktop o menu fica fixo e pode ser recolhido; no celular/tablet abre por cima.
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -200,7 +219,26 @@ export default function DashboardLayoutCustom({
               <Menu className="w-5 h-5" />
             </button>
           )}
-          <h1 className="min-w-0 truncate text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">{title}</h1>
+          <h1 className="flex min-w-0 items-center gap-2 sm:gap-3 text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
+            <span className="min-w-0 truncate">{title}</span>
+            {areaName && (
+              <Link
+                href="/workspaces"
+                className="inline-flex max-w-[45vw] sm:max-w-xs shrink-0 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs sm:text-sm font-medium text-primary hover:bg-primary/20 transition-colors"
+                title={
+                  workspaceLabel === undefined
+                    ? `Área de trabalho: ${areaName} — gerenciar áreas`
+                    : areaName
+                }
+              >
+                <AreaIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  <span className="sr-only">Área de trabalho: </span>
+                  {areaName}
+                </span>
+              </Link>
+            )}
+          </h1>
         </header>
 
         {/* Content */}

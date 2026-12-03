@@ -31,6 +31,7 @@ import {
   setRecurrence,
   syncAllInvoices,
   updateTransaction,
+  markTransactionsAsPaid,
   deleteTransaction,
   getCompetencyInvoices,
   upsertInvoiceForCreditCard,
@@ -113,6 +114,8 @@ import {
   createSharedWorkspaceFile,
   joinLink,
   getHiddenWorkspaceIds,
+  getNotDisplayedWorkspaceIds,
+  setNotDisplayedWorkspaceIds,
   getWorkspaceFile,
   listSharedWorkspaces,
   renameWorkspaceFile,
@@ -214,11 +217,15 @@ async function listWorkspacesWithActive() {
   if (active?.kind === "shared" && !shared.some(w => w.id === active.id)) {
     shared.unshift(active);
   }
+  const activeId = active?.id ?? personalId;
+  const notDisplayed = profile ? getNotDisplayedWorkspaceIds(profile.sub) : new Set<string>();
   return {
-    activeId: active?.id ?? personalId,
+    activeId,
     workspaces: [...(personal ? [personal] : []), ...shared].map(w => ({
       ...w,
-      isActive: w.id === (active?.id ?? personalId),
+      isActive: w.id === activeId,
+      // A ativa é sempre exibida.
+      displayed: w.id === activeId || !notDisplayed.has(w.id),
     })),
   };
 }
@@ -654,6 +661,10 @@ export const appRouter = router({
           ...(input.isPaid ? { isEstimated: 0 } : {}),
         });
       }),
+    /** Vários de uma vez (seleção na tela de lançamentos). Compras no cartão são pagas na fatura. */
+    markManyAsPaid: protectedProcedure
+      .input(z.object({ ids: z.array(z.number().int()).min(1).max(1000), isPaid: z.boolean() }))
+      .mutation(({ input }) => markTransactionsAsPaid(input.ids, input.isPaid)),
     /** Confirma o valor real de uma ocorrência estimada (opcionalmente com outro valor). */
     confirmAmount: protectedProcedure
       .input(
@@ -971,7 +982,9 @@ export const appRouter = router({
         const { workspaces } = await listWorkspacesWithActive();
         const results = await Promise.all(
           workspaces.map(async w => {
-            const ref = { id: w.id, name: w.name, kind: w.kind, isActive: w.isActive };
+            const ref = { id: w.id, name: w.name, kind: w.kind, isActive: w.isActive, displayed: w.displayed };
+            // Área que o usuário escolheu não exibir: nem abre a planilha.
+            if (!w.displayed) return { ...ref, error: null, rows: [], totals: null };
             try {
               let store, ownerId;
               if (w.isActive) {
@@ -1062,6 +1075,19 @@ export const appRouter = router({
         const activeRemoved = !!activeId && results.some(r => r.id === activeId && r.action !== "error");
         if (activeRemoved) await switchWorkspace(null);
         return { results, switchedToPersonal: activeRemoved };
+      }),
+    /**
+     * Escolhe quais áreas aparecem no seletor e em "Todas as áreas". As demais
+     * continuam acessíveis (em "Áreas e pessoas"). A ativa sempre aparece.
+     */
+    setDisplayed: protectedProcedure
+      .input(z.object({ hiddenIds: z.array(z.string().min(1)).max(200) }))
+      .mutation(async ({ input }) => {
+        const profile = getSignedInProfile();
+        if (!profile) throw new Error("Entre com sua conta Google de novo.");
+        const activeId = getActiveWorkspace()?.id ?? getPersonalWorkspaceId();
+        setNotDisplayedWorkspaceIds(profile.sub, input.hiddenIds.filter(id => id !== activeId));
+        return listWorkspacesWithActive();
       }),
     /** Troca a área ativa. `id` nulo volta para a área pessoal. */
     switch: protectedProcedure
