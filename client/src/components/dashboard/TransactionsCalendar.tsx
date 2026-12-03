@@ -30,6 +30,7 @@ export function TransactionsCalendar({
   dayTransactions,
   today,
   loading,
+  onOpenDay,
   className = "",
 }: {
   month: Date;
@@ -41,6 +42,8 @@ export function TransactionsCalendar({
   dayTransactions: DayTransaction[];
   today: Date;
   loading?: boolean;
+  /** Abre os lançamentos do dia selecionado. */
+  onOpenDay?: (day: Date) => void;
   className?: string;
 }) {
   const first = startOfMonth(month);
@@ -186,9 +189,20 @@ export function TransactionsCalendar({
         ) : (
           <p className="mt-1 text-xs text-muted-foreground">Nenhum lançamento neste dia.</p>
         )}
-        <Link href="/calendar" className="mt-2 inline-block text-xs text-primary hover:underline">
-          Abrir calendário completo
-        </Link>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          {onOpenDay && dayTransactions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onOpenDay(selected)}
+              className="text-xs text-primary hover:underline"
+            >
+              Ver lançamentos do dia
+            </button>
+          )}
+          <Link href="/calendar" className="text-xs text-primary hover:underline">
+            Abrir calendário completo
+          </Link>
+        </div>
       </div>
     </section>
   );

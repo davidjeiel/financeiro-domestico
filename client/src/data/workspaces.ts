@@ -212,3 +212,30 @@ export function joinLink(id: string) {
   const base = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
   return `${window.location.origin}${base}/join/${id}`;
 }
+
+// ─── Áreas exibidas ──────────────────────────────────────────────────────────
+
+const NOT_DISPLAYED_KEY = "fd.notDisplayedWorkspaces";
+
+/**
+ * Áreas que o usuário escolheu não exibir (no seletor da barra lateral e em
+ * "Todas as áreas"). Diferente das removidas: continuam acessíveis e voltam a
+ * aparecer quando ele quiser. Por usuário Google.
+ */
+export function getNotDisplayedWorkspaceIds(sub: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(`${NOT_DISPLAYED_KEY}.${sub}`);
+    const ids = raw ? (JSON.parse(raw) as unknown) : [];
+    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function setNotDisplayedWorkspaceIds(sub: string, ids: Iterable<string>) {
+  try {
+    localStorage.setItem(`${NOT_DISPLAYED_KEY}.${sub}`, JSON.stringify(Array.from(new Set(ids))));
+  } catch {
+    // sem armazenamento: vale só nesta visita
+  }
+}

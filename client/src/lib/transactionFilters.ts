@@ -17,7 +17,15 @@ export type LinkFilters = {
   natureza?: "fixa" | "variavel";
   /** Id de um filtro salvo a aplicar. */
   filtro?: number;
+  /** Mês (1–12) e ano a abrir — o mês que o dashboard estava mostrando. */
+  ano?: number;
+  mes?: number;
+  /** Intervalo de datas do lançamento (YYYY-MM-DD), ex.: cards "Hoje" e "Esta semana". */
+  de?: string;
+  ate?: string;
 };
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const TYPES: TxType[] = ["income", "expense", "credit_card"];
 
@@ -30,6 +38,12 @@ export function buildTransactionsUrl(filters: LinkFilters) {
   if (filters.visao) params.set("visao", filters.visao);
   if (filters.natureza) params.set("natureza", filters.natureza);
   if (filters.filtro != null) params.set("filtro", String(filters.filtro));
+  if (filters.ano != null && filters.mes != null) {
+    params.set("ano", String(filters.ano));
+    params.set("mes", String(filters.mes));
+  }
+  if (filters.de) params.set("de", filters.de);
+  if (filters.ate) params.set("ate", filters.ate);
   const query = params.toString();
   return `/lancamentos${query ? `?${query}` : ""}`;
 }
@@ -42,6 +56,11 @@ export function parseTransactionsSearch(search: string): LinkFilters {
   const visao = params.get("visao");
   const natureza = params.get("natureza");
   const filtro = Number(params.get("filtro"));
+  const ano = Number(params.get("ano"));
+  const mes = Number(params.get("mes"));
+  const validMonth = Number.isInteger(ano) && ano >= 1900 && ano <= 9999 && Number.isInteger(mes) && mes >= 1 && mes <= 12;
+  const de = params.get("de");
+  const ate = params.get("ate");
   return {
     tipo: tipo && TYPES.includes(tipo) ? tipo : undefined,
     situacao: situacao === "pago" || situacao === "aberto" ? situacao : undefined,
@@ -50,7 +69,18 @@ export function parseTransactionsSearch(search: string): LinkFilters {
     visao: visao === "monthly" || visao === "competency" ? visao : undefined,
     natureza: natureza === "fixa" || natureza === "variavel" ? natureza : undefined,
     filtro: Number.isInteger(filtro) && filtro > 0 ? filtro : undefined,
+    ano: validMonth ? ano : undefined,
+    mes: validMonth ? mes : undefined,
+    de: de && DATE_RE.test(de) ? de : undefined,
+    ate: ate && DATE_RE.test(ate) ? ate : undefined,
   };
+}
+
+/** Data local no formato YYYY-MM-DD (para `de`/`ate`). */
+export function toDateParam(date: Date) {
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${mm}-${dd}`;
 }
 
 /**

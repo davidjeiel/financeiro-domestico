@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useState } from "react";
 import { isPickerConfigured, pickSharedSpreadsheet } from "@/data/google";
 import { useSwitchWorkspace } from "./useWorkspaces";
+import { WorkspaceDisplayDialog } from "./WorkspaceDisplayDialog";
 
 /** Valor especial do seletor: abre o Google Picker para entrar numa área recebida. */
 const JOIN_OPTION = "__join__";
@@ -14,7 +15,11 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
   const { data } = trpc.workspace.list.useQuery(undefined, { staleTime: 60_000 });
   const { switchTo, isSwitching } = useSwitchWorkspace();
   const [picking, setPicking] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const active = data?.workspaces.find(w => w.isActive);
+  // Só as áreas que o usuário escolheu exibir (a ativa sempre aparece).
+  const shown = data?.workspaces.filter(w => w.displayed || w.isActive) ?? [];
+  const hiddenCount = (data?.workspaces.length ?? 0) - shown.length;
   const Icon = active?.kind === "shared" ? Users : User;
 
   if (compact) {
@@ -62,7 +67,7 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
         }}
       >
         {!data && <option value="">Carregando…</option>}
-        {data?.workspaces.map(w => (
+        {shown.map(w => (
           <option key={w.id} value={w.id}>
             {w.kind === "shared" ? `👥 ${w.name}` : `👤 ${w.name}`}
           </option>
@@ -71,9 +76,20 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
           <option value={JOIN_OPTION}>➕ Entrar em área compartilhada comigo…</option>
         )}
       </select>
-      <Link href="/workspaces" className="text-xs text-primary hover:underline">
-        Gerenciar áreas e pessoas
-      </Link>
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+        <button
+          type="button"
+          onClick={() => setChoosing(true)}
+          className="text-xs text-primary hover:underline"
+          title="Escolher quais áreas aparecem aqui e em Todas as áreas"
+        >
+          Áreas exibidas{hiddenCount > 0 ? ` (${hiddenCount} oculta${hiddenCount > 1 ? "s" : ""})` : ""}
+        </button>
+        <Link href="/workspaces" className="text-xs text-primary hover:underline">
+          Gerenciar
+        </Link>
+      </div>
+      <WorkspaceDisplayDialog open={choosing} onClose={() => setChoosing(false)} />
     </div>
   );
 }
