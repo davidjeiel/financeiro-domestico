@@ -133,6 +133,8 @@ Em **Configurar Competência** (`/competency-config`) escolha o **dia de início
 
 Os lançamentos (fora do cartão) entram na competência pela **data**, inclusive recorrências e parcelas; mudar a data muda a competência. Compras no cartão seguem a fatura, e a fatura entra na competência que contém o vencimento. Ao salvar um novo dia, o app mostra quantos lançamentos mudam e os reorganiza. A visão **Competência** de Lançamentos mostra o período (ex.: "30/11 a 29/12") abaixo do nome. Na área compartilhada a configuração vale para todos (fica em `Usuarios.competencyStartDay` do dono da planilha).
 
+**Período que abre:** Dashboard, Lançamentos, Relatórios e Todas as áreas abrem no período atual pela data de hoje — na visão **Mensal**, o mês do calendário; na **Competência**, a competência que contém hoje (com início 30, em 13/12 é *Novembro*, 30/11 a 29/12). Enquanto você não navega, a tela acompanha o período atual: ao trocar de visão ou quando o dia vira com a tela aberta. O botão **Atual** volta para ele.
+
 ---
 
 ## Cartão de crédito nos lançamentos

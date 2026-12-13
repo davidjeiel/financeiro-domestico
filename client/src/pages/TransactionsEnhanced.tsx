@@ -69,11 +69,16 @@ import {
 } from "@/lib/transactionFilters";
 import {
   competencyRangeLabel,
+  currentPeriod,
   monthRange,
   readViewMode,
+  sameYearMonth,
   saveViewMode,
+  shiftMonth,
   type ViewMode,
+  type YearMonth,
 } from "@/lib/transactionView";
+import { useToday } from "@/hooks/useToday";
 
 const transactionSchema = z.object({
   type: z.enum(["income", "expense", "credit_card"]),
@@ -153,45 +158,43 @@ export default function TransactionsEnhanced() {
     saveViewMode(mode);
   };
 
-  // Period navigation state — null until currentCompetency loads. Vindo do
-  // dashboard, abre no mês que ele estava mostrando.
-  const [navYear, setNavYear] = useState<number | null>(linkFilters.ano ?? null);
-  const [navMonth, setNavMonth] = useState<number | null>(linkFilters.mes ?? null);
-
-  // Initialise nav from currentCompetency on first load
-  useEffect(() => {
-    if (currentCompetency && navYear === null) {
-      setNavYear(currentCompetency.year);
-      setNavMonth(currentCompetency.month);
-    }
-  }, [currentCompetency, navYear]);
+  // Período exibido. Começa no período atual pela data de hoje: na visão
+  // mensal, o mês do calendário; na competência, a competência que contém hoje
+  // (dia de início configurado). Enquanto o usuário não navega, acompanha o
+  // período atual (inclusive ao trocar de visão). Vindo do dashboard, abre no
+  // mês que ele estava mostrando.
+  const today = useToday();
+  const { data: competencyConfig } = trpc.competency.config.useQuery();
+  const [pickedPeriod, setPickedPeriod] = useState<YearMonth | null>(
+    linkFilters.ano && linkFilters.mes ? { year: linkFilters.ano, month: linkFilters.mes } : null
+  );
+  const currentNav =
+    currentPeriod(viewMode, competencyConfig?.startDay, today) ??
+    (currentCompetency ? { year: currentCompetency.year, month: currentCompetency.month } : null);
+  const nav = pickedPeriod ?? currentNav;
+  const navYear = nav?.year ?? null;
+  const navMonth = nav?.month ?? null;
 
   const { data: navCompetency } = trpc.competency.getByYearMonth.useQuery(
     { year: navYear!, month: navMonth! },
     { enabled: navYear !== null && navMonth !== null }
   );
 
-  const activeCompetency = navCompetency ?? currentCompetency;
-  const isCurrentPeriod =
-    navYear === currentCompetency?.year && navMonth === currentCompetency?.month;
+  const activeCompetency =
+    navCompetency ?? (sameYearMonth(nav, currentCompetency) ? currentCompetency : undefined);
+  const isCurrentPeriod = sameYearMonth(nav, currentNav);
   const [filterStartDate, setFilterStartDate] = useState<string>(linkFilters.de ?? "");
   const [filterEndDate, setFilterEndDate] = useState<string>(linkFilters.ate ?? "");
 
-  const goPrev = () => {
-    if (navYear === null || navMonth === null) return;
-    if (navMonth === 1) { setNavYear(navYear - 1); setNavMonth(12); }
-    else setNavMonth(navMonth - 1);
+  const shiftNav = (delta: number) => {
+    if (!nav) return;
+    const next = shiftMonth(nav.year, nav.month, delta);
+    // Voltou ao período atual: volta a acompanhá-lo.
+    setPickedPeriod(sameYearMonth(next, currentNav) ? null : next);
   };
-  const goNext = () => {
-    if (navYear === null || navMonth === null) return;
-    if (navMonth === 12) { setNavYear(navYear + 1); setNavMonth(1); }
-    else setNavMonth(navMonth + 1);
-  };
-  const goCurrent = () => {
-    if (!currentCompetency) return;
-    setNavYear(currentCompetency.year);
-    setNavMonth(currentCompetency.month);
-  };
+  const goPrev = () => shiftNav(-1);
+  const goNext = () => shiftNav(1);
+  const goCurrent = () => setPickedPeriod(null);
 
   // Na visão mensal, o período é o mês do calendário (pela data do lançamento),
   // a menos que o usuário tenha escolhido um intervalo de datas nos filtros.

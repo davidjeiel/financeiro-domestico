@@ -3,7 +3,10 @@
  * cartão entra no mês da fatura) ou mensal, pelo mês da data de cada lançamento.
  * A última escolha fica salva no navegador.
  */
+import { competencyOfDate } from "@/data/competencyLogic";
+
 export type ViewMode = "competency" | "monthly";
+export type YearMonth = { year: number; month: number };
 
 const VIEW_MODE_KEY = "transactionsViewMode";
 /** Os relatórios guardam a própria escolha, separada da de Lançamentos. */
@@ -53,3 +56,22 @@ export function monthRange(year: number, month: number) {
   const lastDay = new Date(year, month, 0).getDate();
   return { start: `${year}-${mm}-01`, end: `${year}-${mm}-${String(lastDay).padStart(2, "0")}` };
 }
+
+/**
+ * Período "atual" de cada visão, pela data de hoje: na mensal, o mês do
+ * calendário; na competência, a competência que contém hoje, conforme o dia de
+ * início configurado (ex.: início 30 → em 13/12 a competência é a de novembro,
+ * que vai de 30/11 a 29/12). Sem a configuração ainda carregada, null.
+ */
+export function currentPeriod(
+  mode: ViewMode,
+  competencyStartDay: number | null | undefined,
+  today: Date = new Date()
+): YearMonth | null {
+  if (mode === "monthly") return { year: today.getFullYear(), month: today.getMonth() + 1 };
+  if (competencyStartDay == null) return null;
+  return competencyOfDate(today, competencyStartDay);
+}
+
+export const sameYearMonth = (a: YearMonth | null | undefined, b: YearMonth | null | undefined) =>
+  !!a && !!b && a.year === b.year && a.month === b.month;
