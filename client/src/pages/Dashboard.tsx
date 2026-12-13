@@ -10,6 +10,7 @@ import { calculateInvoiceDates } from "@/data/competencyLogic";
 import { buildTransactionsUrl, toDateParam, type LinkFilters } from "@/lib/transactionFilters";
 import { isSameMonth, startOfMonth } from "date-fns";
 import { usePeriodNavigation } from "@/hooks/usePeriodNavigation";
+import { useToday } from "@/hooks/useToday";
 import { PeriodToolbar } from "@/components/PeriodToolbar";
 import { dailyTotals, dateKey, periodRanges, yearsFor } from "@/lib/periodTotals";
 import { PeriodTotalsCards } from "@/components/dashboard/PeriodTotalsCards";
@@ -42,7 +43,7 @@ export default function Dashboard() {
   // Totais por dia (calendário e cards de hoje/semana/mês/ano), pela data do
   // lançamento. Carrega o ano corrente, o vizinho se a semana virar o ano e o
   // ano exibido no calendário.
-  const now = useMemo(() => new Date(), []);
+  const now = useToday();
   const [calendarMonth, setCalendarMonth] = useState(() => startOfMonth(now));
   const [selectedDay, setSelectedDay] = useState(now);
   // Trocou o mês do dashboard: o calendário acompanha (hoje, se for o mês atual).

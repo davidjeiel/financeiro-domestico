@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { monthRange, readViewMode, saveViewMode } from "./transactionView";
+import { currentPeriod, monthRange, readViewMode, saveViewMode, sameYearMonth } from "./transactionView";
 
 describe("visão dos lançamentos", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -27,5 +27,32 @@ describe("visão dos lançamentos", () => {
     vi.stubGlobal("localStorage", undefined);
     expect(readViewMode()).toBe("competency");
     expect(() => saveViewMode("monthly")).not.toThrow();
+  });
+});
+
+describe("período atual", () => {
+  const today = new Date(2026, 11, 13); // 13/12/2026
+
+  it("na visão mensal é o mês de hoje, qualquer que seja a competência", () => {
+    expect(currentPeriod("monthly", 30, today)).toEqual({ year: 2026, month: 12 });
+    expect(currentPeriod("monthly", null, today)).toEqual({ year: 2026, month: 12 });
+  });
+
+  it("na competência segue o dia de início configurado", () => {
+    expect(currentPeriod("competency", 1, today)).toEqual({ year: 2026, month: 12 });
+    expect(currentPeriod("competency", 10, today)).toEqual({ year: 2026, month: 12 });
+    expect(currentPeriod("competency", 30, today)).toEqual({ year: 2026, month: 11 });
+    expect(currentPeriod("competency", 30, new Date(2026, 11, 30))).toEqual({ year: 2026, month: 12 });
+    expect(currentPeriod("competency", 15, new Date(2027, 0, 5))).toEqual({ year: 2026, month: 12 });
+  });
+
+  it("sem a configuração carregada, ainda não há competência atual", () => {
+    expect(currentPeriod("competency", undefined, today)).toBeNull();
+  });
+
+  it("compara ano/mês", () => {
+    expect(sameYearMonth({ year: 2026, month: 12 }, { year: 2026, month: 12 })).toBe(true);
+    expect(sameYearMonth({ year: 2026, month: 12 }, { year: 2026, month: 11 })).toBe(false);
+    expect(sameYearMonth(null, { year: 2026, month: 12 })).toBe(false);
   });
 });
