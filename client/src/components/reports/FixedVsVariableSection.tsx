@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { formatCurrency } from "@/lib/formatting";
+import { visitActiveAreaOnly } from "@/hooks/useJointView";
 import { buildTransactionsUrl } from "@/lib/transactionFilters";
 
 /**
@@ -52,8 +53,11 @@ export function FixedVsVariableSection({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   useEffect(() => setSelected(new Set(suggestions.map(s => s.key))), [suggestions]);
 
-  const open = (natureza: "fixa" | "variavel", categoria?: string) =>
+  const open = (natureza: "fixa" | "variavel", categoria?: string) => {
+    // O relatório é só da área ativa.
+    visitActiveAreaOnly();
     navigate(buildTransactionsUrl({ natureza, categoria, visao: mode }));
+  };
 
   const chartData = useMemo(
     () => (data?.months ?? []).map(m => ({ ...m, total: m.fixed + m.variable })),

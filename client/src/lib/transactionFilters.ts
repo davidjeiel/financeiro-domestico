@@ -23,6 +23,10 @@ export type LinkFilters = {
   /** Intervalo de datas do lançamento (YYYY-MM-DD), ex.: cards "Hoje" e "Esta semana". */
   de?: string;
   ate?: string;
+  /** Abre este lançamento da área ativa para editar. */
+  editar?: number;
+  /** Abre o formulário de nova movimentação. */
+  nova?: boolean;
 };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,6 +48,8 @@ export function buildTransactionsUrl(filters: LinkFilters) {
   }
   if (filters.de) params.set("de", filters.de);
   if (filters.ate) params.set("ate", filters.ate);
+  if (filters.editar != null) params.set("editar", String(filters.editar));
+  if (filters.nova) params.set("nova", "1");
   const query = params.toString();
   return `/lancamentos${query ? `?${query}` : ""}`;
 }
@@ -61,6 +67,7 @@ export function parseTransactionsSearch(search: string): LinkFilters {
   const validMonth = Number.isInteger(ano) && ano >= 1900 && ano <= 9999 && Number.isInteger(mes) && mes >= 1 && mes <= 12;
   const de = params.get("de");
   const ate = params.get("ate");
+  const editar = Number(params.get("editar"));
   return {
     tipo: tipo && TYPES.includes(tipo) ? tipo : undefined,
     situacao: situacao === "pago" || situacao === "aberto" ? situacao : undefined,
@@ -73,6 +80,8 @@ export function parseTransactionsSearch(search: string): LinkFilters {
     mes: validMonth ? mes : undefined,
     de: de && DATE_RE.test(de) ? de : undefined,
     ate: ate && DATE_RE.test(ate) ? ate : undefined,
+    editar: Number.isInteger(editar) && editar > 0 ? editar : undefined,
+    nova: params.get("nova") === "1" || undefined,
   };
 }
 

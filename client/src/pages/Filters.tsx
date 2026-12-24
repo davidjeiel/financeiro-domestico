@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { Calendar, Loader2, Pencil, Play, Plus, Save, Star, Trash2, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { visitActiveAreaOnly } from "@/hooks/useJointView";
 import { buildTransactionsUrl } from "@/lib/transactionFilters";
 import {
   countCriteria,
@@ -354,7 +355,11 @@ export default function Filters() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Button size="sm" onClick={() => navigate(buildTransactionsUrl({ filtro: filter.id }))}>
+                      <Button size="sm" onClick={() => {
+                        // Os filtros salvos são da área ativa.
+                        visitActiveAreaOnly();
+                        navigate(buildTransactionsUrl({ filtro: filter.id }));
+                      }}>
                         <Play className="w-4 h-4 mr-1" />
                         Aplicar
                       </Button>

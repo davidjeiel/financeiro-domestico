@@ -3,6 +3,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Menu, X, LogOut, Settings, PanelLeftClose, PanelLeftOpen, User, Users } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { JointViewToggle } from "@/components/workspace/JointViewToggle";
 import { WorkspaceSwitcher } from "@/components/workspace/WorkspaceSwitcher";
 import { trpc } from "@/lib/trpc";
 
@@ -243,6 +244,7 @@ export default function DashboardLayoutCustom({
 
         {/* Content */}
         <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {(location === "/dashboard" || location === "/lancamentos") && <JointViewToggle />}
           {children}
         </div>
       </main>

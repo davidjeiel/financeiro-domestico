@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { AlertTriangle, ExternalLink, Layers, Loader2, Search, User, Users } from "lucide-react";
+import { AlertTriangle, ExternalLink, Layers, Loader2, Pencil, Plus, Search, User, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import DashboardLayoutCustom from "@/components/DashboardLayoutCustom";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,8 @@ import { PeriodToolbar } from "@/components/PeriodToolbar";
 import { PaymentStatusIcon, paymentStatusOf } from "@/components/PaymentStatusIcon";
 import { useSwitchWorkspace } from "@/components/workspace/useWorkspaces";
 import { usePeriodNavigation } from "@/hooks/usePeriodNavigation";
+import { visitActiveAreaOnly } from "@/hooks/useJointView";
+import { buildTransactionsUrl, parseTransactionsSearch, type LinkFilters } from "@/lib/transactionFilters";
 import { trpc } from "@/lib/trpc";
 import { formatCurrency } from "@/lib/formatting";
 import { matchesDescription } from "@/lib/filterCriteria";
@@ -20,23 +22,70 @@ const AREA_COLORS = ["#6366F1", "#10B981", "#F59E0B", "#EC4899", "#06B6D4", "#8B
 const TYPE_LABELS = { income: "Receita", expense: "Despesa", credit_card: "Cartão" } as const;
 type TxType = keyof typeof TYPE_LABELS;
 
+/** Pago: o lançamento ou, no cartão, a fatura inteira. */
+const isSettled = (r: { invoiceStatus: string | null; isPaid: boolean }) =>
+  r.invoiceStatus ? r.invoiceStatus === "paid" : r.isPaid;
+
+function rangeLabel({ de, ate }: LinkFilters) {
+  const br = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("pt-BR");
+  if (de && ate) return de === ate ? br(de) : `${br(de)} a ${br(ate)}`;
+  return de ? `A partir de ${br(de)}` : `Até ${br(ate!)}`;
+}
+
 /**
  * Movimentações de todas as áreas de trabalho num só lugar (só leitura). Para
  * editar, "Abrir" troca para a área e vai para Lançamentos.
  */
 export default function AllWorkspaces() {
+  return <JointList title="Todas as áreas" storageKey="allWorkspacesViewMode" />;
+}
+
+/**
+ * Lançamentos com várias áreas exibidas. Aceita os filtros da URL (cards do
+ * Dashboard); editar ou criar abre a tela completa na área do lançamento.
+ */
+export function JointTransactions() {
+  const [link] = useState(() => parseTransactionsSearch(window.location.search));
+  useEffect(() => {
+    if (window.location.search) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.hash);
+    }
+  }, []);
+  return <JointList title="Movimentações" link={link} editable />;
+}
+
+function JointList({
+  title,
+  storageKey,
+  link = {},
+  editable = false,
+}: {
+  title: string;
+  /** Onde fica salva a visão; sem ela, é a mesma de Lançamentos e do Dashboard. */
+  storageKey?: string;
+  link?: LinkFilters;
+  editable?: boolean;
+}) {
   const [, navigate] = useLocation();
-  const period = usePeriodNavigation("allWorkspacesViewMode");
+  const period = usePeriodNavigation(storageKey, link);
+  // Filtros vindos do Dashboard; cada um pode ser tirado na tela.
+  const [filters, setFilters] = useState<LinkFilters>(() => ({
+    situacao: link.situacao,
+    categoria: link.categoria,
+    cartao: link.cartao,
+    de: link.de,
+    ate: link.ate,
+  }));
   const { switchTo, isSwitching } = useSwitchWorkspace();
   const { data, isLoading, isFetching, error } = trpc.workspace.allTransactions.useQuery(
-    { year: period.year ?? 0, month: period.month ?? 1, mode: period.viewMode },
+    { year: period.year ?? 0, month: period.month ?? 1, mode: period.viewMode, startDate: filters.de, endDate: filters.ate },
     { enabled: period.year !== null, staleTime: 60_000, placeholderData: prev => prev }
   );
 
   const utils = trpc.useUtils();
   const setDisplayed = trpc.workspace.setDisplayed.useMutation();
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<TxType | "all">("all");
+  const [type, setType] = useState<TxType | "all">(link.cartao ? "credit_card" : link.tipo ?? "all");
 
   const areas = data?.workspaces ?? [];
   const colorOf = useMemo(
@@ -50,9 +99,16 @@ export default function AllWorkspaces() {
       areas
         .filter(w => w.displayed)
         .flatMap(w => w.rows)
-        .filter(r => (type === "all" || r.type === type) && matchesDescription(r.description, query))
+        .filter(
+          r =>
+            (type === "all" || r.type === type) &&
+            matchesDescription(r.description, query) &&
+            (!filters.categoria || r.category === filters.categoria) &&
+            (!filters.cartao || r.jointCardId === filters.cartao) &&
+            (!filters.situacao || isSettled(r) === (filters.situacao === "pago"))
+        )
         .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime()),
-    [areas, type, query]
+    [areas, type, query, filters]
   );
 
   const totals = rows.reduce(
@@ -72,17 +128,40 @@ export default function AllWorkspaces() {
     try {
       const list = await setDisplayed.mutateAsync({ hiddenIds });
       utils.workspace.list.setData(undefined, list);
-      await utils.workspace.allTransactions.invalidate();
+      await Promise.all([
+        utils.workspace.allTransactions.invalidate(),
+        utils.workspace.jointDashboard.invalidate(),
+      ]);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível salvar a escolha");
     }
   };
+  // Navegar entre meses troca o intervalo de datas pelo mês.
+  const clearRange = () => setFilters(f => ({ ...f, de: undefined, ate: undefined }));
+  const activeArea = areas.find(w => w.isActive);
+  const cardName = filters.cartao ? areas.flatMap(w => w.rows).find(r => r.jointCardId === filters.cartao)?.card?.name : null;
+  const chips: { label: string; clear: LinkFilters }[] = [
+    ...(filters.de || filters.ate ? [{ label: rangeLabel(filters), clear: { de: undefined, ate: undefined } }] : []),
+    ...(filters.situacao
+      ? [{ label: filters.situacao === "pago" ? "Pagos" : "Em aberto", clear: { situacao: undefined } }]
+      : []),
+    ...(filters.categoria ? [{ label: `Categoria: ${filters.categoria}`, clear: { categoria: undefined } }] : []),
+    ...(filters.cartao ? [{ label: `Cartão ${cardName ?? "escolhido"}`, clear: { cartao: undefined } }] : []),
+  ];
   const displayedCount = areas.filter(w => w.displayed).length;
 
-  const openArea = async (id: string, isActive: boolean) => {
+  /** Abre a tela completa de Lançamentos na área (trocando para ela, se preciso). */
+  const openArea = async (id: string, isActive: boolean, extra: LinkFilters = {}) => {
     try {
       if (!isActive) await switchTo(id);
-      navigate("/lancamentos");
+      navigate(
+        buildTransactionsUrl({
+          visao: period.viewMode,
+          ...(period.year !== null && period.month !== null ? { ano: period.year, mes: period.month } : {}),
+          ...extra,
+        })
+      );
+      visitActiveAreaOnly();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível abrir a área");
     }
@@ -99,7 +178,7 @@ export default function AllWorkspaces() {
 
   return (
     <DashboardLayoutCustom
-      title="Todas as áreas"
+      title={title}
       workspaceLabel={areas.length ? `${displayedCount} de ${areas.length} áreas` : null}
     >
       <div className="space-y-5 pb-10">
@@ -107,14 +186,16 @@ export default function AllWorkspaces() {
           <PeriodToolbar
             viewMode={period.viewMode}
             onViewModeChange={period.setViewMode}
-            title={period.title}
+            title={filters.de || filters.ate ? rangeLabel(filters) : period.title}
             subtitle={
-              period.viewMode === "competency"
+              filters.de || filters.ate
+                ? "datas escolhidas"
+                : period.viewMode === "competency"
                 ? "competência de cada área"
                 : "mês do calendário"
             }
-            onPrev={period.goPrev}
-            onNext={period.goNext}
+            onPrev={() => { clearRange(); period.goPrev(); }}
+            onNext={() => { clearRange(); period.goNext(); }}
             onCurrent={period.goCurrent}
           />
           {isFetching && (
@@ -243,6 +324,23 @@ export default function AllWorkspaces() {
             </div>
           </div>
 
+          {chips.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Filtrando por</span>
+              {chips.map(c => (
+                <button
+                  key={c.label}
+                  type="button"
+                  onClick={() => setFilters(f => ({ ...f, ...c.clear }))}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-primary"
+                  title="Tirar este filtro"
+                >
+                  {c.label} <X className="h-3 w-3" />
+                </button>
+              ))}
+            </div>
+          )}
+
           {rows.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
               {isLoading ? "Carregando…" : "Nenhuma movimentação neste período."}
@@ -260,6 +358,7 @@ export default function AllWorkspaces() {
                     <th className="py-2 px-3 font-semibold text-right">Valor</th>
                     <th className="py-2 px-3 font-semibold">Responsável</th>
                     <th className="py-2 px-3 font-semibold text-center">Pago</th>
+                    {editable && <th className="py-2 px-3 font-semibold text-center">Editar</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -307,6 +406,20 @@ export default function AllWorkspaces() {
                           hint={r.card ? "situação da fatura" : "para alterar, abra a área"}
                         />
                       </td>
+                      {editable && (
+                        <td className="py-2 px-3 text-center">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={isSwitching}
+                            onClick={() => openArea(r.workspaceId, r.workspaceId === activeArea?.id, { editar: r.id })}
+                            title={`Editar em ${nameOf.get(r.workspaceId)}`}
+                            aria-label={`Editar ${r.description} em ${nameOf.get(r.workspaceId)}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -315,6 +428,17 @@ export default function AllWorkspaces() {
           )}
         </Card>
       </div>
+      {editable && activeArea && (
+        <Button
+          className="fixed bottom-6 right-6 z-40 h-14 rounded-full px-5 shadow-lg"
+          onClick={() => openArea(activeArea.id, true, { nova: true })}
+          title={`Nova movimentação em ${activeArea.name}`}
+          aria-label={`Nova movimentação em ${activeArea.name}`}
+        >
+          <Plus className="h-6 w-6 sm:mr-2" />
+          <span className="hidden sm:inline">Nova em {activeArea.name}</span>
+        </Button>
+      )}
     </DashboardLayoutCustom>
   );
 }

@@ -288,6 +288,36 @@ export function workspaceAccessMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+type OtherArea = { store: SheetStore; ownerId: number };
+/** Cópias só para leitura das outras áreas (visão conjunta). Nunca são gravadas. */
+const otherAreas = new Map<string, { at: number; area: Promise<OtherArea> }>();
+const OTHER_AREA_TTL_MS = 60_000;
+
+/** Esquece as cópias das outras áreas (gravou nelas, trocou de área, recarregou). */
+export function forgetOtherAreas() {
+  otherAreas.clear();
+}
+
+/**
+ * Lê outra área para exibir. A cópia vale por 1 minuto: navegar entre meses e
+ * telas não relê todas as planilhas a cada clique (a API do Google tem limite
+ * de leituras por minuto).
+ */
+export function readOtherArea(id: string): Promise<OtherArea> {
+  const cached = otherAreas.get(id);
+  if (cached && Date.now() - cached.at < OTHER_AREA_TTL_MS) return cached.area;
+  const area = openOtherWorkspace(id).then(({ store, ownerId }) => {
+    // Recorrências que a área ainda não gerou (só em memória; nada é gravado).
+    materializeRecurrences(store, ownerId);
+    return { store, ownerId };
+  });
+  const entry = { at: Date.now(), area };
+  otherAreas.set(id, entry);
+  // Falhou: a próxima consulta tenta de novo.
+  area.catch(() => otherAreas.get(id) === entry && otherAreas.delete(id));
+  return area;
+}
+
 /** Troca a área de trabalho ativa e carrega a planilha dela. */
 export async function switchWorkspace(id: string | null) {
   const current = await ensureLoaded();
@@ -307,6 +337,7 @@ export async function switchWorkspace(id: string | null) {
   // Abrir uma área de propósito a traz de volta para a lista, se tinha saído dela.
   if (target) setWorkspaceHidden(current.profile.sub, target, false);
   loaded = null;
+  forgetOtherAreas();
   const next = await ensureLoaded();
   // A planilha foi encontrada mas não abriu: o load voltou para a pessoal.
   // Antes isso acontecia em silêncio e a pessoa "não entrava" sem saber por quê.
@@ -321,16 +352,19 @@ export async function switchWorkspace(id: string | null) {
 export async function signIn() {
   await googleSignIn();
   loaded = null;
+  forgetOtherAreas();
 }
 
 export function signOut() {
   googleSignOut();
   loaded = null;
+  forgetOtherAreas();
 }
 
 /** Descarta a cópia em memória e lê a planilha de novo. */
 export async function reload() {
   loaded = null;
+  forgetOtherAreas();
   await ensureLoaded();
 }
 
