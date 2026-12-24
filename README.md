@@ -195,6 +195,15 @@ Em **Todas as áreas** (menu lateral) aparecem, numa lista só, as movimentaçõ
 - Busca por descrição e filtro por tipo; cor da área em cada linha, cor do cartão nas compras e ícone de situação de pagamento.
 - É só leitura: **Abrir** troca para a área e vai para Lançamentos. Áreas que não abrem (ex.: compartilhada ainda não liberada no Google Picker) aparecem com o motivo.
 
+### Dashboard e Lançamentos com várias áreas
+
+Com mais de uma área marcada em **Áreas exibidas** (barra lateral), o Dashboard e Lançamentos somam todas elas. O botão no topo alterna entre **Só \<ativa\>** e **N áreas juntas** (a escolha fica salva no navegador).
+
+- A lista conjunta mostra a área de cada linha; o lápis troca para a área do lançamento e abre a edição. **Nova** cria na área ativa.
+- Se uma área não abrir, o Dashboard avisa que os totais não a incluem.
+- As outras áreas são lidas no máximo uma vez por minuto; use **Recarregar dados** para forçar.
+- Cartões, Calendário, Relatórios e filtros salvos continuam só com a área ativa.
+
 ## Relatórios
 
 Em **Relatórios**, escolha **Competência** ou **Mensal** e navegue entre os meses (a escolha fica salva, separada da de Lançamentos). Os totais, os gráficos por tipo e categoria e o comparativo de despesas fixas × variáveis seguem a visão escolhida: na competência, cada lançamento conta na competência dele; na mensal, pelo mês da data (no cartão, pelo vencimento da fatura).

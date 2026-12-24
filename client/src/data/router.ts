@@ -80,7 +80,9 @@ import {
   getSignedInProfile,
   getSpreadsheetUrl,
   getStore,
+  forgetOtherAreas,
   openOtherWorkspace,
+  readOtherArea,
   reload,
   workspaceAccessMessage,
   signOut,
@@ -88,7 +90,7 @@ import {
 } from "./session";
 import { previewTransfer, transferTransactions } from "./transfer";
 import { fixedVsVariableReport, suggestRecurringSeries } from "./fixedExpenses";
-import { consolidateWorkspace } from "./allWorkspaces";
+import { consolidateWorkspace, dashboardDataOf } from "./allWorkspaces";
 import { buildCalendarEvents } from "./calendarEvents";
 import { GoogleApiError } from "./google";
 import {
@@ -228,6 +230,11 @@ async function listWorkspacesWithActive() {
       displayed: w.id === activeId || !notDisplayed.has(w.id),
     })),
   };
+}
+
+/** Dados de uma área para leitura: a ativa da memória, as outras de uma cópia. */
+async function storeOfArea(w: { id: string; isActive: boolean }) {
+  return w.isActive ? { store: getStore(), ownerId: getDataUserId() } : readOtherArea(w.id);
 }
 
 const dateInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal(""));
@@ -543,6 +550,7 @@ export const appRouter = router({
           seriesScope: input.seriesScope,
         });
         await target.store.commit();
+        forgetOtherAreas();
         // Cópia não altera a origem (não há o que gravar nela).
         if (input.mode === "move") {
           try {
@@ -976,34 +984,72 @@ export const appRouter = router({
           year: z.number().int(),
           month: z.number().int().min(1).max(12),
           mode: z.enum(["competency", "monthly"]),
+          // Intervalo de datas no lugar do mês (ex.: card "Hoje" do Dashboard).
+          startDate: dateOnlySchema.optional(),
+          endDate: dateOnlySchema.optional(),
         })
       )
       .query(async ({ input }) => {
         const { workspaces } = await listWorkspacesWithActive();
+        const range = { startDate: input.startDate, endDate: input.endDate };
         const results = await Promise.all(
-          workspaces.map(async w => {
+          workspaces.map(async (w, areaIndex) => {
             const ref = { id: w.id, name: w.name, kind: w.kind, isActive: w.isActive, displayed: w.displayed };
             // Área que o usuário escolheu não exibir: nem abre a planilha.
             if (!w.displayed) return { ...ref, error: null, rows: [], totals: null };
             try {
-              let store, ownerId;
-              if (w.isActive) {
-                store = getStore();
-                ownerId = getDataUserId();
-              } else {
-                const other = await openOtherWorkspace(w.id);
-                store = other.store;
-                ownerId = other.ownerId;
-                // Recorrências que a área ainda não gerou (só em memória; nada é gravado).
-                materializeRecurrences(store, ownerId);
-              }
-              return { ...ref, error: null, ...consolidateWorkspace(store, ownerId, w.id, input.year, input.month, input.mode) };
+              const { store, ownerId } = await storeOfArea(w);
+              return {
+                ...ref,
+                error: null,
+                ...consolidateWorkspace(store, ownerId, w.id, input.year, input.month, input.mode, { areaIndex, range }),
+              };
             } catch (error) {
               return { ...ref, error: workspaceAccessMessage(error), rows: [], totals: null };
             }
           })
         );
         return { workspaces: results };
+      }),
+    /**
+     * Dados do Dashboard somando as áreas exibidas (só leitura). As que não
+     * abrirem vêm em `failed`, para a tela avisar que ficaram de fora.
+     */
+    jointDashboard: protectedProcedure
+      .input(
+        z.object({
+          year: z.number().int(),
+          month: z.number().int().min(1).max(12),
+          mode: z.enum(["competency", "monthly"]),
+          years: z.array(z.number().int()).max(5),
+        })
+      )
+      .query(async ({ input }) => {
+        const { workspaces } = await listWorkspacesWithActive();
+        const failed: { name: string; error: string }[] = [];
+        const parts = await Promise.all(
+          workspaces.map(async (w, index) => {
+            if (!w.displayed) return [];
+            try {
+              const { store, ownerId } = await storeOfArea(w);
+              return [dashboardDataOf(store, ownerId, { index, name: w.name }, input)];
+            } catch (error) {
+              failed.push({ name: w.name, error: workspaceAccessMessage(error) });
+              return [];
+            }
+          })
+        );
+        const areas = parts.flat();
+        return {
+          failed,
+          transactions: areas
+            .flatMap(a => a.transactions)
+            .sort((a, b) => b.transactionDate.getTime() - a.transactionDate.getTime()),
+          yearTransactions: areas.flatMap(a => a.yearTransactions),
+          creditCards: areas.flatMap(a => a.creditCards),
+          invoices: areas.flatMap(a => a.invoices),
+          competencies: areas.flatMap(a => a.competencies),
+        };
       }),
     active: protectedProcedure.query(({ ctx }) => {
       const active = getActiveWorkspace();

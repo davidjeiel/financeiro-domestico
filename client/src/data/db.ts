@@ -217,7 +217,11 @@ export function getUserTransactionsByDateRange(
   startDate?: string,
   endDate?: string
 ) {
-  const s = getStore();
+  return transactionsInRangeOf(getStore(), userId, startDate, endDate);
+}
+
+/** O mesmo, em qualquer planilha (visão conjunta das áreas). */
+export function transactionsInRangeOf(s: SheetStore, userId: number, startDate?: string, endDate?: string) {
   const all = s.select("transactions", transaction => transaction.userId === userId);
   const byDate = filterTransactionsByDateRange(
     all.filter(t => t.type !== "credit_card"),

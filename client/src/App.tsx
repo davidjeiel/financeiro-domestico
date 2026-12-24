@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
 import Dashboard from "@/pages/Dashboard";
-import TransactionsEnhanced from "./pages/TransactionsEnhanced";
+import Lancamentos from "@/pages/Lancamentos";
 import CreditCards from "@/pages/CreditCards";
 import Reports from "@/pages/Reports";
 import Calendar from "@/pages/Calendar";
@@ -30,7 +30,7 @@ function AppRouter() {
       <Switch>
         <Route path={"/"} component={Home} />
         <Route path={"/dashboard"} component={Dashboard} />
-        <Route path="/lancamentos" component={TransactionsEnhanced} />
+        <Route path="/lancamentos" component={Lancamentos} />
         <Route path="/todas-areas" component={AllWorkspaces} />
         <Route path={"/cards"} component={CreditCards} />
         {/* Faturas agora ficam em Cartões */}

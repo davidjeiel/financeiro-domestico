@@ -10,6 +10,7 @@ import { calculateInvoiceDates } from "@/data/competencyLogic";
 import { buildTransactionsUrl, toDateParam, type LinkFilters } from "@/lib/transactionFilters";
 import { isSameMonth, startOfMonth } from "date-fns";
 import { usePeriodNavigation } from "@/hooks/usePeriodNavigation";
+import { useJointView } from "@/hooks/useJointView";
 import { useToday } from "@/hooks/useToday";
 import { PeriodToolbar } from "@/components/PeriodToolbar";
 import { dailyTotals, dateKey, periodRanges, yearsFor } from "@/lib/periodTotals";
@@ -26,19 +27,22 @@ export default function Dashboard() {
   const period = usePeriodNavigation();
   const { viewMode, range, competency } = period;
 
-  const { data: transactions, isLoading: transactionsLoading } =
+  // Várias áreas exibidas: tudo aqui soma todas elas (só leitura).
+  const { joint, count: areaCount } = useJointView();
+
+  const activeTransactions =
     trpc.transaction.list.useQuery(
       {
         competencyId: competency?.id || 0,
         startDate: range?.start,
         endDate: range?.end,
       },
-      { enabled: !!competency }
+      { enabled: !!competency && !joint }
     );
 
-  const { data: creditCards } = trpc.creditCard.list.useQuery();
-  const { data: invoices } = trpc.invoice.listAll.useQuery();
-  const { data: competencies } = trpc.competency.list.useQuery();
+  const { data: activeCards } = trpc.creditCard.list.useQuery();
+  const { data: activeInvoices } = trpc.invoice.listAll.useQuery();
+  const { data: activeCompetencies } = trpc.competency.list.useQuery();
 
   // Totais por dia (calendário e cards de hoje/semana/mês/ano), pela data do
   // lançamento. Carrega o ano corrente, o vizinho se a semana virar o ano e o
@@ -59,12 +63,25 @@ export default function Dashboard() {
     return Array.from(set).sort((a, b) => a - b);
   }, [now, calendarMonth]);
   const yearQueries = trpc.useQueries(t => years.map(year => t.calendar.eventsForYear({ year })));
-  const yearsLoading = yearQueries.some(q => q.isLoading);
+  const jointQuery = trpc.workspace.jointDashboard.useQuery(
+    { year: period.year ?? 0, month: period.month ?? 1, mode: viewMode, years },
+    { enabled: joint && period.year !== null, placeholderData: prev => prev }
+  );
+  const jointData = joint ? jointQuery.data : undefined;
+  type DashboardTx = NonNullable<typeof activeTransactions.data>[number] & { areaName?: string };
+  type DashboardCard = NonNullable<typeof activeCards>[number] & { areaName?: string };
+  const transactions: DashboardTx[] | undefined = joint ? jointData?.transactions : activeTransactions.data;
+  const creditCards: DashboardCard[] | undefined = joint ? jointData?.creditCards : activeCards;
+  const invoices = joint ? jointData?.invoices : activeInvoices;
+  const competencies = joint ? jointData?.competencies : activeCompetencies;
+  const transactionsLoading = joint ? jointQuery.isLoading : activeTransactions.isLoading;
+
+  const yearsLoading = joint ? jointQuery.isLoading : yearQueries.some(q => q.isLoading);
   const yearsVersion = yearQueries.map(q => q.dataUpdatedAt).join(",");
   const yearTransactions = useMemo(
-    () => yearQueries.flatMap(q => q.data?.transactions ?? []),
+    () => (joint ? jointData?.yearTransactions ?? [] : yearQueries.flatMap(q => q.data?.transactions ?? [])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [yearsVersion, years.join(",")]
+    [yearsVersion, years.join(","), joint, jointData]
   );
   const byDay = useMemo(() => dailyTotals(yearTransactions), [yearTransactions]);
   const selectedDayTransactions = useMemo(() => {
@@ -152,9 +169,10 @@ export default function Dashboard() {
     return grouped;
   }, [transactions]);
 
-  if (period.year === null) {
+  // Sem os dados de todas as áreas, não mostra totais zerados.
+  if (period.year === null || (joint && jointQuery.isLoading)) {
     return (
-      <DashboardLayoutCustom>
+      <DashboardLayoutCustom title="Dashboard">
         <div className="space-y-6">
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-64 w-full" />
@@ -164,14 +182,24 @@ export default function Dashboard() {
   }
 
   return (
-    <DashboardLayoutCustom title="Dashboard">
+    <DashboardLayoutCustom title="Dashboard" workspaceLabel={joint ? `${areaCount} áreas` : undefined}>
       <div className="space-y-5 sm:space-y-8">
+        {joint && jointQuery.error && (
+          <p role="alert" className="text-sm text-red-500">
+            Não foi possível juntar as áreas: {jointQuery.error.message}
+          </p>
+        )}
+        {jointData?.failed.map(f => (
+          <p key={f.name} role="alert" className="text-sm text-amber-500">
+            Os totais não incluem a área {f.name}: {f.error}
+          </p>
+        ))}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PeriodToolbar
             viewMode={viewMode}
             onViewModeChange={period.setViewMode}
             title={period.title}
-            subtitle={period.subtitle}
+            subtitle={joint && viewMode === "competency" ? "competência de cada área" : period.subtitle}
             onPrev={period.goPrev}
             onNext={period.goNext}
             onCurrent={period.goCurrent}
@@ -277,6 +305,7 @@ export default function Dashboard() {
                       <p className="truncate font-medium text-foreground">{t.description || t.category}</p>
                       <p className="text-sm text-muted-foreground">
                         {new Date(t.transactionDate).toLocaleDateString("pt-BR")}
+                        {t.areaName && ` · ${t.areaName}`}
                       </p>
                     </div>
                     <p
@@ -310,7 +339,10 @@ export default function Dashboard() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">{card.name}</p>
+                        <p className="truncate font-medium text-foreground">
+                          {card.name}
+                          {card.areaName && <span className="font-normal text-muted-foreground"> · {card.areaName}</span>}
+                        </p>
                         <p className="text-sm text-muted-foreground">
                           Corte: dia {card.cutoffDay} | Vencimento: dia {card.dueDay}
                         </p>

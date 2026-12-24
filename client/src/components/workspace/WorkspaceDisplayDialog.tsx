@@ -57,7 +57,10 @@ export function WorkspaceDisplayDialog({
         .map(w => w.id);
       const list = await save.mutateAsync({ hiddenIds });
       utils.workspace.list.setData(undefined, list);
-      await utils.workspace.allTransactions.invalidate();
+      await Promise.all([
+        utils.workspace.allTransactions.invalidate(),
+        utils.workspace.jointDashboard.invalidate(),
+      ]);
       toast.success(
         hiddenIds.length === 0
           ? "Todas as áreas serão exibidas"
@@ -79,8 +82,8 @@ export function WorkspaceDisplayDialog({
         <DialogHeader>
           <DialogTitle>Áreas exibidas</DialogTitle>
           <DialogDescription>
-            Escolha quais áreas aparecem no seletor e em “Todas as áreas”. As
-            escondidas continuam disponíveis em “Áreas e pessoas”.
+            Escolha quais áreas aparecem no seletor e são somadas no Dashboard, em
+            Lançamentos e em “Todas as áreas”. As escondidas continuam disponíveis em “Áreas e pessoas”.
           </DialogDescription>
         </DialogHeader>
 

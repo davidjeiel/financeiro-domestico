@@ -298,7 +298,7 @@ export default function TransactionsEnhanced() {
     onError: () => toast.error("Erro ao atualizar a situação dos lançamentos selecionados"),
   });
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!linkFilters.nova);
   const [selectedType, setSelectedType] = useState<"income" | "expense" | "credit_card">("expense");
   const { people, byId: peopleById } = usePeople();
   const me = people.find(p => p.isMe);
@@ -343,8 +343,8 @@ export default function TransactionsEnhanced() {
   const [showBulkEdit, setShowBulkEdit] = useState(false);
   const [showBulkDelete, setShowBulkDelete] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [showEditIndividual, setShowEditIndividual] = useState(false);
-  const [editingTransactionId, setEditingTransactionId] = useState<number | null>(null);
+  const [showEditIndividual, setShowEditIndividual] = useState(!!linkFilters.editar);
+  const [editingTransactionId, setEditingTransactionId] = useState<number | null>(linkFilters.editar ?? null);
   const [showDeleteIndividual, setShowDeleteIndividual] = useState(false);
   const [deletingTransactionId, setDeletingTransactionId] = useState<number | null>(null);
   const [newTransactionLinks, setNewTransactionLinks] = useState<Array<{ title: string; url: string }>>([]);

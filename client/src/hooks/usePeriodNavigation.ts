@@ -28,13 +28,19 @@ export const monthTitle = (year: number, month: number) => `${MONTHS[month - 1]}
  * configurado). Enquanto o usuário não navega, a tela acompanha o período atual
  * — ao trocar de visão ou quando o dia vira com a tela aberta.
  */
-export function usePeriodNavigation(storageKey?: string) {
+export function usePeriodNavigation(
+  storageKey?: string,
+  /** Visão e mês em que a tela abre (ex.: vindos do Dashboard). */
+  initial: { visao?: ViewMode; ano?: number; mes?: number } = {}
+) {
   const today = useToday();
   const { data: config } = trpc.competency.config.useQuery();
   const { data: currentCompetency } = trpc.competency.current.useQuery();
-  const [viewMode, setViewModeState] = useState<ViewMode>(() => readViewMode(storageKey));
+  const [viewMode, setViewModeState] = useState<ViewMode>(() => initial.visao ?? readViewMode(storageKey));
   /** Mês escolhido na navegação; null = acompanha o período atual. */
-  const [picked, setPicked] = useState<YearMonth | null>(null);
+  const [picked, setPicked] = useState<YearMonth | null>(
+    initial.ano && initial.mes ? { year: initial.ano, month: initial.mes } : null
+  );
 
   const current =
     currentPeriod(viewMode, config?.startDay, today) ??
