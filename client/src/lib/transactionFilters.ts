@@ -112,3 +112,38 @@ export function toColumnFilters(filters: LinkFilters): Record<string, string> {
   }
   return columns;
 }
+
+type InvoiceAmounts = { totalAmount: string | number | null; paidAmount?: string | number | null };
+
+/** Fatura quitada (tolera a diferença de centavos de arredondamento). */
+export function isInvoicePaid(invoice: InvoiceAmounts | null | undefined) {
+  const total = Number(invoice?.totalAmount ?? 0);
+  return total > 0 && Number(invoice?.paidAmount ?? 0) + 0.005 >= total;
+}
+
+/**
+ * Lançamento pago? Compra no cartão segue a fatura em que é cobrada (o `isPaid`
+ * dela não é atualizado no pagamento); receitas e despesas usam o próprio `isPaid`.
+ */
+export function isTransactionPaid(
+  transaction: { type: TxType; isPaid: number },
+  invoice: InvoiceAmounts | null | undefined
+) {
+  return transaction.type === "credit_card" ? isInvoicePaid(invoice) : transaction.isPaid === 1;
+}
+
+/**
+ * Quanto do lançamento já foi pago. Numa fatura paga em parte, cada compra leva
+ * a sua proporção do pagamento, então a soma das compras dá o que foi pago.
+ */
+export function transactionPaidAmount(
+  transaction: { type: TxType; isPaid: number; amount: string | number },
+  invoice: InvoiceAmounts | null | undefined
+) {
+  const amount = Number(transaction.amount) || 0;
+  if (isTransactionPaid(transaction, invoice)) return amount;
+  if (transaction.type !== "credit_card") return 0;
+  const total = Number(invoice?.totalAmount ?? 0);
+  const paid = Number(invoice?.paidAmount ?? 0);
+  return total > 0 && paid > 0 ? (amount * paid) / total : 0;
+}

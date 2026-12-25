@@ -64,8 +64,11 @@ import { IncomeLinksEditor, type IncomeLink } from "@/components/allocation/Inco
 import { InvoicePaymentDialog, type InvoiceToPay } from "@/components/invoice/InvoicePaymentDialog";
 import { MisplacedPurchasesBanner } from "@/components/invoice/MisplacedPurchasesBanner";
 import {
+  isInvoicePaid,
+  isTransactionPaid,
   parseTransactionsSearch,
   toColumnFilters,
+  transactionPaidAmount,
 } from "@/lib/transactionFilters";
 import {
   competencyRangeLabel,
@@ -735,7 +738,7 @@ export default function TransactionsEnhanced() {
     filteredTransactions = filteredTransactions.filter(t => {
       if (t.type !== 'credit_card') return false;
       const inv = invoicesByKey.get(invoiceKey(t.creditCardId, t.competencyId));
-      const paidInFull = !!inv && Number(inv.paidAmount ?? 0) + 0.005 >= Number(inv.totalAmount);
+      const paidInFull = isInvoicePaid(inv);
       return columnFilters.invoiceStatus === 'pago' ? paidInFull : !paidInFull;
     });
   }
@@ -750,8 +753,10 @@ export default function TransactionsEnhanced() {
         ? t.responsibleUserId == null
         : String(t.responsibleUserId) === columnFilters.responsibleUserId);
   if (columnFilters.isPaid) {
-    const isPaidValue = columnFilters.isPaid === '1' ? 1 : 0;
-    filteredTransactions = filteredTransactions.filter(t => t.isPaid === isPaidValue);
+    // Compras no cartão seguem a situação da fatura, como o ícone da coluna Pago.
+    const wantPaid = columnFilters.isPaid === '1';
+    filteredTransactions = filteredTransactions.filter(t =>
+      isTransactionPaid(t, invoicesByKey.get(invoiceKey(t.creditCardId, t.competencyId))) === wantPaid);
   }
 
   if (sortColumn) {
@@ -835,7 +840,11 @@ export default function TransactionsEnhanced() {
         const entry = acc.get(key) ?? { id: key, pay: 0, paid: 0, receive: 0 };
         const amt = parseFloat(t.amount);
         if (t.type === 'income') entry.receive += amt;
-        else { entry.pay += amt; if (t.isPaid) entry.paid += amt; }
+        else {
+          entry.pay += amt;
+          // No cartão, o pago vem da fatura (proporcional, se paga em parte).
+          entry.paid += transactionPaidAmount(t, invoicesByKey.get(invoiceKey(t.creditCardId, t.competencyId)));
+        }
         acc.set(key, entry);
         return acc;
       }, new Map<number, { id: number; pay: number; paid: number; receive: number }>())
@@ -1115,10 +1124,9 @@ export default function TransactionsEnhanced() {
                         {transaction.type === "credit_card" ? (
                           invoiceOfTx ? (
                             (() => {
-                              const invTotal = Number(invoiceOfTx.totalAmount);
                               const invPaid = Number(invoiceOfTx.paidAmount ?? 0);
                               const st =
-                                invPaid + 0.005 >= invTotal && invTotal > 0
+                                isInvoicePaid(invoiceOfTx)
                                   ? "paid"
                                   : invPaid > 0
                                     ? "partial"
