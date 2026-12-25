@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTransactionsUrl, parseTransactionsSearch, toColumnFilters, toDateParam } from "./transactionFilters";
+import { buildTransactionsUrl, isTransactionPaid, parseTransactionsSearch, toColumnFilters, toDateParam, transactionPaidAmount } from "./transactionFilters";
 
 describe("filtros dos lançamentos pela URL", () => {
   it("ida e volta", () => {
@@ -44,5 +44,43 @@ describe("filtros dos lançamentos pela URL", () => {
     expect(parseTransactionsSearch("mes=5")).toMatchObject({ ano: undefined, mes: undefined });
     expect(parseTransactionsSearch("de=05/12/2026").de).toBeUndefined();
     expect(toDateParam(new Date(2026, 0, 7))).toBe("2026-01-07");
+  });
+});
+
+describe("situação de pagamento do lançamento", () => {
+  const purchase = { type: "credit_card" as const, isPaid: 0 };
+
+  it("compra no cartão segue a fatura, não o isPaid dela", () => {
+    expect(isTransactionPaid(purchase, { totalAmount: "100.00", paidAmount: "100.00" })).toBe(true);
+    expect(isTransactionPaid(purchase, { totalAmount: "100.00", paidAmount: "40.00" })).toBe(false);
+    expect(isTransactionPaid(purchase, { totalAmount: "100.00", paidAmount: null })).toBe(false);
+    expect(isTransactionPaid({ ...purchase, isPaid: 1 }, { totalAmount: "100.00", paidAmount: "0.00" })).toBe(false);
+    expect(isTransactionPaid(purchase, undefined)).toBe(false);
+  });
+
+  it("receitas e despesas usam o próprio isPaid", () => {
+    expect(isTransactionPaid({ type: "expense", isPaid: 1 }, undefined)).toBe(true);
+    expect(isTransactionPaid({ type: "income", isPaid: 0 }, undefined)).toBe(false);
+  });
+});
+
+describe("valor pago do lançamento", () => {
+  const purchase = (amount: string) => ({ type: "credit_card" as const, isPaid: 0, amount });
+
+  it("compra de fatura quitada conta inteira; de fatura aberta ou sem fatura, zero", () => {
+    expect(transactionPaidAmount(purchase("70.00"), { totalAmount: "100.00", paidAmount: "100.00" })).toBe(70);
+    expect(transactionPaidAmount(purchase("70.00"), { totalAmount: "100.00", paidAmount: "0.00" })).toBe(0);
+    expect(transactionPaidAmount(purchase("70.00"), undefined)).toBe(0);
+  });
+
+  it("fatura paga em parte é dividida na proporção das compras", () => {
+    const invoice = { totalAmount: "100.00", paidAmount: "40.00" };
+    expect(transactionPaidAmount(purchase("70.00"), invoice)).toBeCloseTo(28);
+    expect(transactionPaidAmount(purchase("30.00"), invoice)).toBeCloseTo(12);
+  });
+
+  it("despesa usa o próprio isPaid", () => {
+    expect(transactionPaidAmount({ type: "expense", isPaid: 1, amount: "50.00" }, undefined)).toBe(50);
+    expect(transactionPaidAmount({ type: "expense", isPaid: 0, amount: "50.00" }, undefined)).toBe(0);
   });
 });
