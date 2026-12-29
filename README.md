@@ -186,6 +186,16 @@ Os lançamentos (fora do cartão) entram na competência pela **data**, inclusiv
 - **Gerenciar filtros** (botão no painel de filtros salvos, quando há algum; tela `/filters`, fora do menu): cria, edita e exclui filtros salvos; vários tipos, categorias ou cartões marcados valem como "qualquer um deles". *Aplicar* abre Lançamentos já filtrado; *Usar como padrão* aplica o filtro ao abrir Lançamentos quando não há outro filtro ativo (só um filtro é padrão por vez).
 - Sem datas, o filtro vale para o mês aberto na tela.
 
+### Exportar o que está na tela
+
+O botão **Exportar**, em Lançamentos, baixa os lançamentos exibidos em **Excel (.xlsx)** ou **CSV**, respeitando a visão (Competência ou Mensal), o período, todos os filtros, a ordem das linhas e as colunas *Responsável* e *Vínculo com receita* quando visíveis.
+
+- As compras do cartão saem uma por linha, mesmo com a fatura recolhida, com o cartão e o vencimento da fatura.
+- Saídas têm valor negativo: a soma da coluna **Valor** é o saldo da tela.
+- O Excel tem também a aba **Resumo**, com a área, o período, os filtros usados e os totais (geral e por responsável).
+- Com várias áreas exibidas (e em **Todas as áreas**), o arquivo traz a coluna **Área** e segue a busca, o tipo e as áreas visíveis.
+- O CSV usa `;` e vírgula decimal, o formato do Excel em português.
+
 ## Todas as áreas
 
 Em **Todas as áreas** (menu lateral) aparecem, numa lista só, as movimentações do período de todas as áreas de trabalho que o app consegue abrir:

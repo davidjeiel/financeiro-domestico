@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PeriodToolbar } from "@/components/PeriodToolbar";
-import { PaymentStatusIcon, paymentStatusOf } from "@/components/PaymentStatusIcon";
+import { ExportTransactionsMenu } from "@/components/ExportTransactionsMenu";
+import { PaymentStatusIcon, paymentStatusLabel, paymentStatusOf } from "@/components/PaymentStatusIcon";
 import { useSwitchWorkspace } from "@/components/workspace/useWorkspaces";
 import { usePeriodNavigation } from "@/hooks/usePeriodNavigation";
 import { visitActiveAreaOnly } from "@/hooks/useJointView";
@@ -15,6 +16,7 @@ import { buildTransactionsUrl, parseTransactionsSearch, type LinkFilters } from 
 import { trpc } from "@/lib/trpc";
 import { formatCurrency } from "@/lib/formatting";
 import { matchesDescription } from "@/lib/filterCriteria";
+import { exportFileName, type TransactionExport } from "@/lib/transactionExport";
 import { CARD_ROW_CLASS, cardRowStyle } from "@/lib/cardTint";
 
 /** Cor de cada área (marcador na lista). */
@@ -77,7 +79,7 @@ function JointList({
     ate: link.ate,
   }));
   const { switchTo, isSwitching } = useSwitchWorkspace();
-  const { data, isLoading, isFetching, error } = trpc.workspace.allTransactions.useQuery(
+  const { data, isLoading, isFetching, isPlaceholderData, error } = trpc.workspace.allTransactions.useQuery(
     { year: period.year ?? 0, month: period.month ?? 1, mode: period.viewMode, startDate: filters.de, endDate: filters.ate },
     { enabled: period.year !== null, staleTime: 60_000, placeholderData: prev => prev }
   );
@@ -175,6 +177,52 @@ function JointList({
           ? "partial"
           : paymentStatusOf(false, r.dueDate)
       : paymentStatusOf(r.isPaid, r.type === "expense" ? r.dueDate : null);
+
+  // ── Exportação: as linhas exibidas, com as áreas, o período e os filtros ──
+  const hasRange = !!filters.de || !!filters.ate;
+  const exportPeriod = hasRange ? rangeLabel(filters) : period.title;
+  const exportFilters = [
+    ...chips.filter(c => !("de" in c.clear)).map(c => c.label),
+    ...(type !== "all" ? [`Tipo: ${TYPE_LABELS[type]}`] : []),
+    ...(query.trim() ? [`Descrição contém "${query.trim()}"`] : []),
+  ];
+  const getExportData = (): TransactionExport => {
+    const shown = areas.filter(w => w.displayed);
+    const failed = shown.filter(w => w.error).map(w => w.name);
+    return {
+      rows: rows.map(r => ({
+        area: nameOf.get(r.workspaceId) ?? "",
+        date: r.transactionDate,
+        description: r.description,
+        category: r.category,
+        type: r.type,
+        card: r.card?.name ?? "",
+        invoiceDueDate: r.card ? r.dueDate : null,
+        responsible: r.responsible ?? "",
+        amount: r.amount,
+        isEstimated: r.isEstimated,
+        isFixed: r.recurring,
+        status: paymentStatusLabel(statusOf(r), r.type === "income" ? "income" : "expense"),
+      })),
+      columns: { area: true, responsible: true },
+      parameters: [
+        ["Áreas de trabalho", shown.filter(w => !w.error).map(w => w.name).join("; ")],
+        ...(failed.length ? [["Áreas que não abriram", failed.join("; ")] as [string, string]] : []),
+        ["Visão", period.viewMode === "monthly" ? "Mensal" : "Competência"],
+        ["Período", exportPeriod],
+        ["Filtros", exportFilters.join("; ") || "Nenhum"],
+        ["Exportado em", new Date().toLocaleString("pt-BR")],
+      ],
+      totals,
+      fileName: exportFileName(
+        "lancamentos areas",
+        hasRange
+          ? [filters.de && `de ${filters.de}`, filters.ate && `ate ${filters.ate}`].filter(Boolean).join(" ")
+          : `${period.viewMode === "monthly" ? "mensal" : "competencia"} ${period.title}`,
+        exportFilters.length ? "filtrado" : undefined
+      ),
+    };
+  };
 
   return (
     <DashboardLayoutCustom
@@ -322,6 +370,13 @@ function JointList({
                 </button>
               ))}
             </div>
+            <ExportTransactionsMenu
+              count={rows.length}
+              scope={[exportPeriod, ...exportFilters].join(" · ")}
+              // Ao trocar de mês, as linhas do anterior ficam na tela até as novas chegarem.
+              disabled={isPlaceholderData}
+              getData={getExportData}
+            />
           </div>
 
           {chips.length > 0 && (
