@@ -72,7 +72,9 @@ import {
   updatePerson,
   removePerson,
   assertResponsible,
+  competencyStartDayOf,
 } from "./db";
+import { areaMonth } from "@/lib/areaPeriods";
 import {
   getActiveWorkspace,
   getDataUserId,
@@ -984,6 +986,8 @@ export const appRouter = router({
           year: z.number().int(),
           month: z.number().int().min(1).max(12),
           mode: z.enum(["competency", "monthly"]),
+          // Competência: meses a mais ou a menos de cada área (id) em relação ao mês pedido.
+          offsets: z.record(z.string(), z.number().int().min(-1200).max(1200)).optional(),
           // Intervalo de datas no lugar do mês (ex.: card "Hoje" do Dashboard).
           startDate: dateOnlySchema.optional(),
           endDate: dateOnlySchema.optional(),
@@ -996,16 +1000,19 @@ export const appRouter = router({
           workspaces.map(async (w, areaIndex) => {
             const ref = { id: w.id, name: w.name, kind: w.kind, isActive: w.isActive, displayed: w.displayed };
             // Área que o usuário escolheu não exibir: nem abre a planilha.
-            if (!w.displayed) return { ...ref, error: null, rows: [], totals: null };
+            if (!w.displayed) return { ...ref, error: null, startDay: null, rows: [], totals: null };
             try {
               const { store, ownerId } = await storeOfArea(w);
+              const { year, month } =
+                input.mode === "competency" ? areaMonth(input, input.offsets, w.id) : input;
               return {
                 ...ref,
                 error: null,
-                ...consolidateWorkspace(store, ownerId, w.id, input.year, input.month, input.mode, { areaIndex, range }),
+                startDay: competencyStartDayOf(store, ownerId),
+                ...consolidateWorkspace(store, ownerId, w.id, year, month, input.mode, { areaIndex, range }),
               };
             } catch (error) {
-              return { ...ref, error: workspaceAccessMessage(error), rows: [], totals: null };
+              return { ...ref, error: workspaceAccessMessage(error), startDay: null, rows: [], totals: null };
             }
           })
         );

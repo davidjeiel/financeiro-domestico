@@ -39,7 +39,14 @@ import BulkEditModal from "@/components/BulkEditModal";
 import BulkDeleteModal from "@/components/BulkDeleteModal";
 import EditTransactionModal from "@/components/EditTransactionModal";
 import SavedFiltersSelector, { type AppliedSavedFilter } from "@/components/SavedFiltersSelector";
-import { PaymentStatusIcon, PaymentStatusUnknown, paymentStatusOf } from "@/components/PaymentStatusIcon";
+import {
+  PaymentStatusIcon,
+  PaymentStatusUnknown,
+  paymentStatusLabel,
+  paymentStatusOf,
+} from "@/components/PaymentStatusIcon";
+import { ExportTransactionsMenu } from "@/components/ExportTransactionsMenu";
+import { allocationText, exportFileName, type TransactionExport } from "@/lib/transactionExport";
 import { CARD_ROW_CLASS, cardRowStyle } from "@/lib/cardTint";
 import { RecurringDeleteDialog, isSeriesTransaction } from "@/components/RecurringDeleteDialog";
 import {
@@ -189,15 +196,24 @@ export default function TransactionsEnhanced() {
   const [filterStartDate, setFilterStartDate] = useState<string>(linkFilters.de ?? "");
   const [filterEndDate, setFilterEndDate] = useState<string>(linkFilters.ate ?? "");
 
+  const clearDateRange = () => {
+    setFilterStartDate("");
+    setFilterEndDate("");
+  };
   const shiftNav = (delta: number) => {
     if (!nav) return;
+    // As datas do filtro valem no lugar do mês: sem tirá-las, só o título mudaria.
+    clearDateRange();
     const next = shiftMonth(nav.year, nav.month, delta);
     // Voltou ao período atual: volta a acompanhá-lo.
     setPickedPeriod(sameYearMonth(next, currentNav) ? null : next);
   };
   const goPrev = () => shiftNav(-1);
   const goNext = () => shiftNav(1);
-  const goCurrent = () => setPickedPeriod(null);
+  const goCurrent = () => {
+    clearDateRange();
+    setPickedPeriod(null);
+  };
 
   // Na visão mensal, o período é o mês do calendário (pela data do lançamento),
   // a menos que o usuário tenha escolhido um intervalo de datas nos filtros.
@@ -472,6 +488,7 @@ export default function TransactionsEnhanced() {
   // Receitas que pagam a nova despesa (só em lançamentos simples).
   const [newIncomeLinks, setNewIncomeLinks] = useState<IncomeLink[]>([]);
   const activeWorkspaceId = useActiveWorkspaceId();
+  const { data: activeWorkspace } = trpc.workspace.active.useQuery();
   // Trocou de área: vínculos escolhidos na área anterior não valem aqui.
   useEffect(() => setNewIncomeLinks([]), [activeWorkspaceId]);
   const canLinkIncome = watchType !== "income" && watchTransactionType === "simple";
@@ -1019,9 +1036,20 @@ export default function TransactionsEnhanced() {
     );
   };
 
+  // Situação da coluna Pago; null = compra no cartão sem fatura.
+  const statusOfTransaction = (t: Transaction) => {
+    if (t.type !== "credit_card")
+      return paymentStatusOf(t.isPaid === 1, t.type === "expense" ? t.dueDate ?? t.transactionDate : null);
+    const invoice = invoicesByKey.get(invoiceKey(t.creditCardId, t.competencyId));
+    if (!invoice) return null;
+    if (isInvoicePaid(invoice)) return "paid" as const;
+    return Number(invoice.paidAmount ?? 0) > 0 ? ("partial" as const) : paymentStatusOf(false, invoice.dueDate);
+  };
+
   const renderTransactionRow = (transaction: Transaction, nested: boolean) => {
     const card = transaction.type === "credit_card" ? creditCards?.find(c => c.id === transaction.creditCardId) : undefined;
     const invoiceOfTx = card ? invoicesByKey.get(invoiceKey(transaction.creditCardId, transaction.competencyId)) : undefined;
+    const status = statusOfTransaction(transaction);
     return (
                     <SortableTr
                       key={transaction.id}
@@ -1122,26 +1150,14 @@ export default function TransactionsEnhanced() {
                       )}
                       <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                         {transaction.type === "credit_card" ? (
-                          invoiceOfTx ? (
-                            (() => {
-                              const invPaid = Number(invoiceOfTx.paidAmount ?? 0);
-                              const st =
-                                isInvoicePaid(invoiceOfTx)
-                                  ? "paid"
-                                  : invPaid > 0
-                                    ? "partial"
-                                    : paymentStatusOf(false, invoiceOfTx.dueDate);
-                              return <PaymentStatusIcon status={st} hint="o pagamento é feito na fatura" />;
-                            })()
+                          invoiceOfTx && status ? (
+                            <PaymentStatusIcon status={status} hint="o pagamento é feito na fatura" />
                           ) : (
                             <PaymentStatusUnknown title="Compra sem fatura — o pagamento é feito na fatura do cartão" />
                           )
                         ) : (
                           <PaymentStatusIcon
-                            status={paymentStatusOf(
-                              transaction.isPaid === 1,
-                              transaction.type === "expense" ? transaction.dueDate ?? transaction.transactionDate : null
-                            )}
+                            status={status ?? "pending"}
                             kind={transaction.type === "income" ? "income" : "expense"}
                             loading={markAsPaidMutation.isPending && markAsPaidMutation.variables?.id === transaction.id}
                             onToggle={() =>
@@ -1235,15 +1251,17 @@ export default function TransactionsEnhanced() {
       label: describeCriteria({ description: columnFilters.description })[0],
       keys: ["description"],
     });
-  if (filterStartDate || filterEndDate) {
-    const br = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("pt-BR");
+  const br = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("pt-BR");
+  const dateRangeLabel =
+    filterStartDate && filterEndDate
+      ? `${br(filterStartDate)} a ${br(filterEndDate)}`
+      : filterStartDate ? `A partir de ${br(filterStartDate)}` : `Até ${br(filterEndDate)}`;
+  if (hasCustomRange) {
     activeFilterChips.push({
       key: "dates",
-      label: filterStartDate && filterEndDate
-        ? `De ${br(filterStartDate)} a ${br(filterEndDate)}`
-        : filterStartDate ? `A partir de ${br(filterStartDate)}` : `Até ${br(filterEndDate)}`,
+      label: dateRangeLabel,
       keys: [],
-      onRemove: () => { setFilterStartDate(""); setFilterEndDate(""); },
+      onRemove: clearDateRange,
     });
   }
   if (columnFilters.type) {
@@ -1304,6 +1322,83 @@ export default function TransactionsEnhanced() {
       keys: ["allocation"],
     });
   }
+
+  // ── Exportação: o que está na tela (linhas, ordem, período, filtros e totais) ──
+  const periodName = activeCompetency?.name ?? "";
+  const competencyRange = competencyRangeLabel(activeCompetency);
+  const exportPeriod =
+    incomeFilterId !== null
+      ? "Qualquer período"
+      : hasCustomRange
+        ? dateRangeLabel
+        : viewMode === "competency" && competencyRange
+          ? `${periodName} (${competencyRange})`
+          : periodName;
+  const exportFilters = [
+    ...activeFilterChips.filter(chip => chip.key !== "dates").map(chip => chip.label),
+    // O filtro da coluna Data não tem etiqueta na tela.
+    ...(columnFilters.transactionDate ? [`Data: ${br(columnFilters.transactionDate)}`] : []),
+  ];
+  const SORT_LABELS: Record<string, string> = {
+    transactionDate: "Data",
+    description: "Descrição",
+    category: "Categoria",
+    type: "Tipo",
+    responsibleUserId: "Responsável",
+    amount: "Valor",
+    allocation: "Receita",
+    isPaid: "Pago",
+  };
+
+  const getExportData = (): TransactionExport => ({
+    // Na ordem da tela: as compras de cada fatura ficam juntas.
+    rows: displayRows
+      .flatMap(row => (row.kind === "invoice" ? row.items : [row.transaction]))
+      .map(t => {
+        const amount = parseFloat(t.amount) || 0;
+        const status = statusOfTransaction(t);
+        return {
+          date: t.transactionDate,
+          description: t.description || "",
+          installment: (t.installments ?? 1) > 1 ? `${t.currentInstallment}/${t.installments}` : "",
+          category: t.category,
+          type: t.type,
+          card: (t.type === "credit_card" && t.creditCardId != null && cardNameOf(t.creditCardId)) || "",
+          invoiceDueDate: getInvoiceDueDate(t),
+          responsible: (t.responsibleUserId != null && peopleById.get(t.responsibleUserId)?.name) || "",
+          amount,
+          isEstimated: !!t.isEstimated,
+          isFixed: !!t.recurrence,
+          allocation: allocationText(t.type, amount, allocationTotals[t.id]),
+          status: status ? paymentStatusLabel(status, t.type === "income" ? "income" : "expense") : "Sem fatura",
+        };
+      }),
+    columns: { installment: true, responsible: showResponsibleColumn, allocation: showAllocationColumn },
+    parameters: [
+      ["Área de trabalho", activeWorkspace?.name ?? ""],
+      ["Visão", viewMode === "monthly" ? "Mensal" : "Competência"],
+      ["Período", exportPeriod],
+      ["Filtros", exportFilters.join("; ") || "Nenhum"],
+      ...(sortColumn && SORT_LABELS[sortColumn]
+        ? [["Ordenação", `${SORT_LABELS[sortColumn]} (${sortOrder === "asc" ? "crescente" : "decrescente"})`] as [string, string]]
+        : []),
+      ["Exportado em", new Date().toLocaleString("pt-BR")],
+    ],
+    totals,
+    byResponsible: totalsByResponsible.map(entry => ({
+      ...entry,
+      name: (entry.id && peopleById.get(entry.id)?.name) || "Sem responsável",
+    })),
+    fileName: exportFileName(
+      "lancamentos",
+      incomeFilterId !== null
+        ? "por receita"
+        : hasCustomRange
+          ? [filterStartDate && `de ${filterStartDate}`, filterEndDate && `ate ${filterEndDate}`].filter(Boolean).join(" ")
+          : `${viewMode === "monthly" ? "mensal" : "competencia"} ${periodName}`,
+      exportFilters.length ? "filtrado" : undefined
+    ),
+  });
 
   // Categorias para o filtro: as cadastradas e as já usadas nos lançamentos.
   const filterCategoryOptions = Array.from(
@@ -1367,9 +1462,13 @@ export default function TransactionsEnhanced() {
               <ChevronLeft className="w-4 h-4" />
             </Button>
             <span className="min-w-[160px] text-center select-none leading-tight">
-              <span className="block text-base font-semibold">{activeCompetency?.name ?? "..."}</span>
+              <span className="block text-base font-semibold">
+                {hasCustomRange ? dateRangeLabel : activeCompetency?.name ?? "..."}
+              </span>
               <span className="block text-xs text-muted-foreground">
-                {viewMode === "monthly"
+                {hasCustomRange
+                  ? "datas escolhidas"
+                  : viewMode === "monthly"
                   ? "mês do calendário"
                   : competencyRangeLabel(activeCompetency) ?? "competência"}
               </span>
@@ -1936,7 +2035,7 @@ export default function TransactionsEnhanced() {
 
         {/* Transactions List */}
         <Card className="p-6">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 className="text-xl font-semibold text-foreground">
               Movimentações - {activeCompetency?.name}
               <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -1947,7 +2046,7 @@ export default function TransactionsEnhanced() {
                     : "(por competência)"}
               </span>
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -1972,6 +2071,13 @@ export default function TransactionsEnhanced() {
                 </Button>
               )}
               <ColumnSelector columns={columns} onColumnsChange={handleColumnsChange} onSort={handleSort} />
+              <ExportTransactionsMenu
+                count={transactions?.length ? filteredTransactions.length : 0}
+                scope={[exportPeriod, ...exportFilters].join(" · ")}
+                // Sem as faturas carregadas, a situação do cartão sairia errada.
+                disabled={!allInvoices}
+                getData={getExportData}
+              />
             </div>
           </div>
 

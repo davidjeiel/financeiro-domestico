@@ -16,6 +16,10 @@ const STYLES: Record<PaymentStatus, string> = {
 
 const ICONS = { paid: CheckCircle2, pending: Clock, overdue: AlertCircle, partial: PieChart };
 
+/** Texto da situação ("Pago", "A receber"…), o mesmo do ícone. */
+export const paymentStatusLabel = (status: PaymentStatus, kind: "income" | "expense" = "expense") =>
+  LABELS[kind][status];
+
 /** Situação de um lançamento: pago, ou pendente/atrasado pela data de vencimento. */
 export function paymentStatusOf(isPaid: boolean, dueDate: Date | string | null | undefined, today = new Date()): PaymentStatus {
   if (isPaid) return "paid";

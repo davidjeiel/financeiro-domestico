@@ -184,13 +184,24 @@ Os lançamentos (fora do cartão) entram na competência pela **data**, inclusiv
 - **Painel de filtros** (botão *Filtros* em Lançamentos): período, tipo, categoria, cartão, **descrição** e faixa de valores. A descrição é buscada por trecho, sem diferenciar maiúsculas, acentos ou espaços sobrando ("farmacia" encontra "Farmácia São João"). Cada critério ativo aparece como etiqueta em *Filtrando por*, com × para remover.
 - **Salvar filtro:** grava na planilha (aba *FiltrosSalvos*) o período e todos os critérios do painel. *Aplicar filtro salvo* restaura os dois.
 - **Gerenciar filtros** (botão no painel de filtros salvos, quando há algum; tela `/filters`, fora do menu): cria, edita e exclui filtros salvos; vários tipos, categorias ou cartões marcados valem como "qualquer um deles". *Aplicar* abre Lançamentos já filtrado; *Usar como padrão* aplica o filtro ao abrir Lançamentos quando não há outro filtro ativo (só um filtro é padrão por vez).
-- Sem datas, o filtro vale para o mês aberto na tela.
+- Sem datas, o filtro vale para o mês aberto na tela. Com datas, elas valem no lugar do mês; trocar de mês com as setas tira as datas e mantém os outros filtros.
+
+### Exportar o que está na tela
+
+O botão **Exportar**, em Lançamentos, baixa os lançamentos exibidos em **Excel (.xlsx)** ou **CSV**, respeitando a visão (Competência ou Mensal), o período, todos os filtros, a ordem das linhas e as colunas *Responsável* e *Vínculo com receita* quando visíveis.
+
+- As compras do cartão saem uma por linha, mesmo com a fatura recolhida, com o cartão e o vencimento da fatura.
+- Saídas têm valor negativo: a soma da coluna **Valor** é o saldo da tela.
+- O Excel tem também a aba **Resumo**, com a área, o período, os filtros usados e os totais (geral e por responsável).
+- Com várias áreas exibidas (e em **Todas as áreas**), o arquivo traz a coluna **Área** e segue a busca, o tipo e as áreas visíveis.
+- O CSV usa `;` e vírgula decimal, o formato do Excel em português.
 
 ## Todas as áreas
 
 Em **Todas as áreas** (menu lateral) aparecem, numa lista só, as movimentações do período de todas as áreas de trabalho que o app consegue abrir:
 
 - **Competência** (a competência de cada área, com o dia de início de cada uma) ou **Mensal** (mês do calendário), com navegação entre meses; compras no cartão entram pela fatura, como em Lançamentos.
+- **Competência por área:** na visão Competência, cada área tem as próprias setas, com o período à vista (ex.: Caixa em 20/12 a 19/01 e Chaintech em 30/11 a 29/12). As setas do topo movem todas juntas, mantendo a diferença entre elas; **Atuais** põe cada área na competência que contém hoje. Totais, lista e **Exportar** seguem a combinação, e nada é alterado nos lançamentos. Também vale em Lançamentos com áreas juntas. A combinação dura enquanto a tela está aberta.
 - Totais (receitas, despesas, cartão e saldo) das áreas visíveis; cada área mostra quantos lançamentos tem e o saldo, e pode ser escondida com um clique.
 - Busca por descrição e filtro por tipo; cor da área em cada linha, cor do cartão nas compras e ícone de situação de pagamento.
 - É só leitura: **Abrir** troca para a área e vai para Lançamentos. Áreas que não abrem (ex.: compartilhada ainda não liberada no Google Picker) aparecem com o motivo.

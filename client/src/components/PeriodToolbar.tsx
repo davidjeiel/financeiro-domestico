@@ -16,6 +16,8 @@ export function PeriodToolbar({
   onPrev,
   onNext,
   onCurrent,
+  currentLabel = "Mês Atual",
+  currentHint = "Ir para o período atual",
 }: {
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
@@ -25,6 +27,8 @@ export function PeriodToolbar({
   onNext: () => void;
   /** Só quando não está no mês atual. */
   onCurrent?: () => void;
+  currentLabel?: string;
+  currentHint?: string;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -62,9 +66,9 @@ export function PeriodToolbar({
         <ChevronRight className="w-4 h-4" />
       </Button>
       {onCurrent && (
-        <Button variant="outline" size="sm" onClick={onCurrent} title="Ir para o período atual">
+        <Button variant="outline" size="sm" onClick={onCurrent} title={currentHint}>
           <CalendarDays className="w-4 h-4 mr-1" />
-          Mês Atual
+          {currentLabel}
         </Button>
       )}
     </div>

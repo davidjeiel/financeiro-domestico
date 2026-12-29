@@ -115,6 +115,15 @@ describe("visão conjunta das áreas exibidas", () => {
     expect(sum(l.workspaces.flatMap(w => w.rows))).toBe(60);
   });
 
+  it("cada área pode ficar em outra competência", async () => {
+    const november = { ...december, month: 11 };
+    const onlySonda = await (await api()).allTransactions({ ...november, offsets: { sonda: 1 } });
+    expect(onlySonda.workspaces.flatMap(w => w.rows).map(r => r.description)).toEqual(["Conta sonda", "Compra sonda"]);
+    // Na visão mensal todas as áreas usam o mesmo mês.
+    const monthly = await (await api()).allTransactions({ ...november, mode: "monthly", offsets: { sonda: 1 } });
+    expect(monthly.workspaces.flatMap(w => w.rows)).toEqual([]);
+  });
+
   it("navegar não relê as outras planilhas nem grava nelas", async () => {
     await (await api()).jointDashboard({ ...december, years: [2026] });
     expect(calls.filter(c => c.id !== "caixa")).toHaveLength(4);

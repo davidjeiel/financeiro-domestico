@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prepareExportData, calculateCategoryDistribution } from "./exportHelpers";
+import { prepareExportData, calculateSummary } from "./exportHelpers";
 
 describe("exportHelpers", () => {
   const mockTransactions = [
@@ -91,6 +91,17 @@ describe("exportHelpers", () => {
     expect(result.transactions[0].amount).toBe(5000);
     expect(result.transactions[1].amount).toBe(250);
     expect(typeof result.transactions[0].amount).toBe("number");
+  });
+
+  it("deve somar o resumo por tipo", () => {
+    const { transactions } = prepareExportData(mockTransactions, "Março/2026", 2026, 3);
+
+    expect(calculateSummary(transactions)).toEqual({
+      totalIncome: 5000,
+      totalExpense: 400,
+      totalCreditCard: 300,
+      balance: 4300,
+    });
   });
 
   it("deve substituir descrição vazia por hífen", () => {
