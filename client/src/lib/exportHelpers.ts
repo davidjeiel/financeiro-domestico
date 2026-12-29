@@ -113,21 +113,21 @@ export function exportToCSV(data: ExportData, filename?: string) {
 }
 
 /**
- * Calcula resumo das transações
+ * Calcula resumo das transações. Em ExportData o tipo já é o rótulo ("Receita"…).
  */
-function calculateSummary(transactions: ExportData['transactions']) {
+export function calculateSummary(transactions: ExportData['transactions']) {
   return {
     totalIncome: transactions
-      .filter(t => t.type === 'income')
+      .filter(t => t.type === getTypeLabel('income'))
       .reduce((sum, t) => sum + t.amount, 0),
     totalExpense: transactions
-      .filter(t => t.type === 'expense')
+      .filter(t => t.type === getTypeLabel('expense'))
       .reduce((sum, t) => sum + t.amount, 0),
     totalCreditCard: transactions
-      .filter(t => t.type === 'credit_card')
+      .filter(t => t.type === getTypeLabel('credit_card'))
       .reduce((sum, t) => sum + t.amount, 0),
     balance: transactions.reduce((sum, t) => {
-      if (t.type === 'income') return sum + t.amount;
+      if (t.type === getTypeLabel('income')) return sum + t.amount;
       return sum - t.amount;
     }, 0),
   };
