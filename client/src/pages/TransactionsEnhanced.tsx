@@ -196,15 +196,24 @@ export default function TransactionsEnhanced() {
   const [filterStartDate, setFilterStartDate] = useState<string>(linkFilters.de ?? "");
   const [filterEndDate, setFilterEndDate] = useState<string>(linkFilters.ate ?? "");
 
+  const clearDateRange = () => {
+    setFilterStartDate("");
+    setFilterEndDate("");
+  };
   const shiftNav = (delta: number) => {
     if (!nav) return;
+    // As datas do filtro valem no lugar do mês: sem tirá-las, só o título mudaria.
+    clearDateRange();
     const next = shiftMonth(nav.year, nav.month, delta);
     // Voltou ao período atual: volta a acompanhá-lo.
     setPickedPeriod(sameYearMonth(next, currentNav) ? null : next);
   };
   const goPrev = () => shiftNav(-1);
   const goNext = () => shiftNav(1);
-  const goCurrent = () => setPickedPeriod(null);
+  const goCurrent = () => {
+    clearDateRange();
+    setPickedPeriod(null);
+  };
 
   // Na visão mensal, o período é o mês do calendário (pela data do lançamento),
   // a menos que o usuário tenha escolhido um intervalo de datas nos filtros.
@@ -1242,15 +1251,17 @@ export default function TransactionsEnhanced() {
       label: describeCriteria({ description: columnFilters.description })[0],
       keys: ["description"],
     });
-  if (filterStartDate || filterEndDate) {
-    const br = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("pt-BR");
+  const br = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("pt-BR");
+  const dateRangeLabel =
+    filterStartDate && filterEndDate
+      ? `${br(filterStartDate)} a ${br(filterEndDate)}`
+      : filterStartDate ? `A partir de ${br(filterStartDate)}` : `Até ${br(filterEndDate)}`;
+  if (hasCustomRange) {
     activeFilterChips.push({
       key: "dates",
-      label: filterStartDate && filterEndDate
-        ? `De ${br(filterStartDate)} a ${br(filterEndDate)}`
-        : filterStartDate ? `A partir de ${br(filterStartDate)}` : `Até ${br(filterEndDate)}`,
+      label: dateRangeLabel,
       keys: [],
-      onRemove: () => { setFilterStartDate(""); setFilterEndDate(""); },
+      onRemove: clearDateRange,
     });
   }
   if (columnFilters.type) {
@@ -1313,16 +1324,13 @@ export default function TransactionsEnhanced() {
   }
 
   // ── Exportação: o que está na tela (linhas, ordem, período, filtros e totais) ──
-  const br = (d: string) => new Date(`${d}T00:00`).toLocaleDateString("pt-BR");
   const periodName = activeCompetency?.name ?? "";
   const competencyRange = competencyRangeLabel(activeCompetency);
   const exportPeriod =
     incomeFilterId !== null
       ? "Qualquer período"
       : hasCustomRange
-        ? [filterStartDate && `De ${br(filterStartDate)}`, filterEndDate && `Até ${br(filterEndDate)}`]
-            .filter(Boolean)
-            .join(" ")
+        ? dateRangeLabel
         : viewMode === "competency" && competencyRange
           ? `${periodName} (${competencyRange})`
           : periodName;
@@ -1454,9 +1462,13 @@ export default function TransactionsEnhanced() {
               <ChevronLeft className="w-4 h-4" />
             </Button>
             <span className="min-w-[160px] text-center select-none leading-tight">
-              <span className="block text-base font-semibold">{activeCompetency?.name ?? "..."}</span>
+              <span className="block text-base font-semibold">
+                {hasCustomRange ? dateRangeLabel : activeCompetency?.name ?? "..."}
+              </span>
               <span className="block text-xs text-muted-foreground">
-                {viewMode === "monthly"
+                {hasCustomRange
+                  ? "datas escolhidas"
+                  : viewMode === "monthly"
                   ? "mês do calendário"
                   : competencyRangeLabel(activeCompetency) ?? "competência"}
               </span>
