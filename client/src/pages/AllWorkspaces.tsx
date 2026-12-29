@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { AlertTriangle, ExternalLink, Layers, Loader2, Pencil, Plus, Search, User, Users, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, ExternalLink, Layers, Loader2, Pencil, Plus, Search, User, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import DashboardLayoutCustom from "@/components/DashboardLayoutCustom";
 import { Card } from "@/components/ui/card";
@@ -10,7 +10,17 @@ import { PeriodToolbar } from "@/components/PeriodToolbar";
 import { ExportTransactionsMenu } from "@/components/ExportTransactionsMenu";
 import { PaymentStatusIcon, paymentStatusLabel, paymentStatusOf } from "@/components/PaymentStatusIcon";
 import { useSwitchWorkspace } from "@/components/workspace/useWorkspaces";
-import { usePeriodNavigation } from "@/hooks/usePeriodNavigation";
+import { monthTitle, usePeriodNavigation } from "@/hooks/usePeriodNavigation";
+import { useToday } from "@/hooks/useToday";
+import {
+  allAtCurrent,
+  areaMonth,
+  areaRangeLabel,
+  currentOffsets,
+  shiftArea,
+  type AreaOffsets,
+} from "@/lib/areaPeriods";
+import { competencyOfDate } from "@/data/competencyLogic";
 import { visitActiveAreaOnly } from "@/hooks/useJointView";
 import { buildTransactionsUrl, parseTransactionsSearch, type LinkFilters } from "@/lib/transactionFilters";
 import { trpc } from "@/lib/trpc";
@@ -78,9 +88,19 @@ function JointList({
     de: link.de,
     ate: link.ate,
   }));
+  // Áreas fora do mês do topo (setas de cada área); só na visão Competência.
+  const [offsets, setOffsets] = useState<AreaOffsets>({});
+  const today = useToday();
   const { switchTo, isSwitching } = useSwitchWorkspace();
   const { data, isLoading, isFetching, isPlaceholderData, error } = trpc.workspace.allTransactions.useQuery(
-    { year: period.year ?? 0, month: period.month ?? 1, mode: period.viewMode, startDate: filters.de, endDate: filters.ate },
+    {
+      year: period.year ?? 0,
+      month: period.month ?? 1,
+      mode: period.viewMode,
+      offsets: period.viewMode === "competency" ? offsets : undefined,
+      startDate: filters.de,
+      endDate: filters.ate,
+    },
     { enabled: period.year !== null, staleTime: 60_000, placeholderData: prev => prev }
   );
 
@@ -141,6 +161,21 @@ function JointList({
   // Navegar entre meses troca o intervalo de datas pelo mês.
   const clearRange = () => setFilters(f => ({ ...f, de: undefined, ate: undefined }));
   const activeArea = areas.find(w => w.isActive);
+
+  // ── Competência de cada área ──
+  const hasRange = !!filters.de || !!filters.ate;
+  const base = period.year !== null && period.month !== null ? { year: period.year, month: period.month } : null;
+  /** Mês de referência quando cada área tem o seu; null na visão mensal ou com datas escolhidas. */
+  const perArea = period.viewMode === "competency" && !hasRange ? base : null;
+  const shownAreas = areas.filter(w => w.displayed);
+  const mixedPeriods = !!perArea && shownAreas.some(w => offsets[w.id]);
+  const goAllCurrent = () => {
+    clearRange();
+    period.goCurrent?.();
+    // Sem navegação, o mês do topo volta a ser o atual da área ativa.
+    if (activeArea?.startDay != null)
+      setOffsets(currentOffsets(shownAreas, competencyOfDate(today, activeArea.startDay), today));
+  };
   const cardName = filters.cartao ? areas.flatMap(w => w.rows).find(r => r.jointCardId === filters.cartao)?.card?.name : null;
   const chips: { label: string; clear: LinkFilters }[] = [
     ...(filters.de || filters.ate ? [{ label: rangeLabel(filters), clear: { de: undefined, ate: undefined } }] : []),
@@ -154,12 +189,14 @@ function JointList({
 
   /** Abre a tela completa de Lançamentos na área (trocando para ela, se preciso). */
   const openArea = async (id: string, isActive: boolean, extra: LinkFilters = {}) => {
+    // Abre na competência em que a área está aqui.
+    const openMonth = perArea ? areaMonth(perArea, offsets, id) : base;
     try {
       if (!isActive) await switchTo(id);
       navigate(
         buildTransactionsUrl({
           visao: period.viewMode,
-          ...(period.year !== null && period.month !== null ? { ano: period.year, mes: period.month } : {}),
+          ...(openMonth ? { ano: openMonth.year, mes: openMonth.month } : {}),
           ...extra,
         })
       );
@@ -179,16 +216,18 @@ function JointList({
       : paymentStatusOf(r.isPaid, r.type === "expense" ? r.dueDate : null);
 
   // ── Exportação: as linhas exibidas, com as áreas, o período e os filtros ──
-  const hasRange = !!filters.de || !!filters.ate;
-  const exportPeriod = hasRange ? rangeLabel(filters) : period.title;
+  const exportPeriod = hasRange
+    ? rangeLabel(filters)
+    : mixedPeriods
+      ? "Competência escolhida em cada área"
+      : period.title;
   const exportFilters = [
     ...chips.filter(c => !("de" in c.clear)).map(c => c.label),
     ...(type !== "all" ? [`Tipo: ${TYPE_LABELS[type]}`] : []),
     ...(query.trim() ? [`Descrição contém "${query.trim()}"`] : []),
   ];
   const getExportData = (): TransactionExport => {
-    const shown = areas.filter(w => w.displayed);
-    const failed = shown.filter(w => w.error).map(w => w.name);
+    const failed = shownAreas.filter(w => w.error).map(w => w.name);
     return {
       rows: rows.map(r => ({
         area: nameOf.get(r.workspaceId) ?? "",
@@ -206,10 +245,18 @@ function JointList({
       })),
       columns: { area: true, responsible: true },
       parameters: [
-        ["Áreas de trabalho", shown.filter(w => !w.error).map(w => w.name).join("; ")],
+        ["Áreas de trabalho", shownAreas.filter(w => !w.error).map(w => w.name).join("; ")],
         ...(failed.length ? [["Áreas que não abriram", failed.join("; ")] as [string, string]] : []),
         ["Visão", period.viewMode === "monthly" ? "Mensal" : "Competência"],
         ["Período", exportPeriod],
+        ...(perArea
+          ? shownAreas.flatMap(w => {
+              if (w.startDay == null) return [];
+              const m = areaMonth(perArea, offsets, w.id);
+              const text = `${monthTitle(m.year, m.month)} (${areaRangeLabel(m, w.startDay, true)})`;
+              return [[`Período: ${w.name}`, text] as [string, string]];
+            })
+          : []),
         ["Filtros", exportFilters.join("; ") || "Nenhum"],
         ["Exportado em", new Date().toLocaleString("pt-BR")],
       ],
@@ -218,7 +265,9 @@ function JointList({
         "lancamentos areas",
         hasRange
           ? [filters.de && `de ${filters.de}`, filters.ate && `ate ${filters.ate}`].filter(Boolean).join(" ")
-          : `${period.viewMode === "monthly" ? "mensal" : "competencia"} ${period.title}`,
+          : mixedPeriods
+            ? "competencias por area"
+            : `${period.viewMode === "monthly" ? "mensal" : "competencia"} ${period.title}`,
         exportFilters.length ? "filtrado" : undefined
       ),
     };
@@ -234,17 +283,28 @@ function JointList({
           <PeriodToolbar
             viewMode={period.viewMode}
             onViewModeChange={period.setViewMode}
-            title={filters.de || filters.ate ? rangeLabel(filters) : period.title}
+            title={hasRange ? rangeLabel(filters) : period.title}
             subtitle={
-              filters.de || filters.ate
+              hasRange
                 ? "datas escolhidas"
+                : mixedPeriods
+                ? "há áreas em outra competência"
                 : period.viewMode === "competency"
                 ? "competência de cada área"
                 : "mês do calendário"
             }
             onPrev={() => { clearRange(); period.goPrev(); }}
             onNext={() => { clearRange(); period.goNext(); }}
-            onCurrent={period.goCurrent}
+            onCurrent={
+              perArea
+                ? allAtCurrent(shownAreas, perArea, offsets, today)
+                  ? undefined
+                  : goAllCurrent
+                : period.goCurrent
+            }
+            {...(perArea
+              ? { currentLabel: "Atuais", currentHint: "Cada área na competência que contém hoje" }
+              : {})}
           />
           {isFetching && (
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -286,10 +346,11 @@ function JointList({
               {areas.map(w => {
                 const off = !w.displayed;
                 const color = colorOf.get(w.id);
+                const month = perArea && !off && w.startDay != null ? areaMonth(perArea, offsets, w.id) : null;
                 return (
                   <div
                     key={w.id}
-                    className={`flex items-center gap-3 rounded-lg border p-3 transition-opacity ${
+                    className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 transition-opacity ${
                       off ? "opacity-50 border-border" : "border-border bg-muted/30"
                     }`}
                   >
@@ -335,6 +396,38 @@ function JointList({
                     >
                       <ExternalLink className="w-3.5 h-3.5 mr-1" /> Abrir
                     </Button>
+                    {month && w.startDay != null && (
+                      <div className="flex w-full items-center justify-between gap-2 border-t border-border pt-2">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          onClick={() => setOffsets(o => shiftArea(o, w.id, -1))}
+                          title={`Competência anterior de ${w.name}`}
+                          aria-label={`Competência anterior de ${w.name}`}
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <span className="text-center text-sm leading-tight" aria-live="polite">
+                          <span className={`block font-medium ${offsets[w.id] ? "text-primary" : ""}`}>
+                            {monthTitle(month.year, month.month)}
+                          </span>
+                          <span className="block text-xs text-muted-foreground tabular-nums">
+                            {areaRangeLabel(month, w.startDay)}
+                          </span>
+                        </span>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          onClick={() => setOffsets(o => shiftArea(o, w.id, 1))}
+                          title={`Próxima competência de ${w.name}`}
+                          aria-label={`Próxima competência de ${w.name}`}
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
