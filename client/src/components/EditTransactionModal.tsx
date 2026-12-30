@@ -335,7 +335,7 @@ export default function EditTransactionModal({
                       onChange={(e) => setFormData({ ...formData, amountConfirmed: e.target.checked })}
                     />
                     <span>
-                      <span className="font-medium text-amber-700 dark:text-amber-400">Valor estimado pela recorrência.</span>
+                      <span className="font-medium text-amber-400">Valor estimado pela recorrência.</span>
                       <span className="block text-xs text-muted-foreground">
                         Informe o valor real e marque para confirmar (marcar como pago também confirma).
                       </span>
@@ -395,7 +395,7 @@ export default function EditTransactionModal({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="text-red-600"
+                    className="text-red-400"
                     onClick={handleEndRecurrence}
                     disabled={endRecurrenceMutation.isPending}
                   >
@@ -583,7 +583,7 @@ export default function EditTransactionModal({
                 <div className="mr-auto flex gap-1">
                   <Button
                     variant="ghost"
-                    className="text-red-500 hover:text-red-400 hover:bg-red-500/10"
+                    className="text-red-400 hover:text-red-400 hover:bg-red-500/10"
                     title={
                       isSeriesTransaction(transaction)
                         ? 'Excluir — pergunta se é só este ou também os próximos'

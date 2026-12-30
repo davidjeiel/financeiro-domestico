@@ -13,6 +13,7 @@ Aplicação web para controle de finanças pessoais. Organiza receitas, despesas
 - [Como funciona](#como-funciona)
 - [Configurando o login Google](#configurando-o-login-google)
 - [Áreas de trabalho compartilhadas](#áreas-de-trabalho-compartilhadas)
+- [No celular](#no-celular)
 - [Filtros de lançamentos](#filtros-de-lançamentos)
 - [Todas as áreas](#todas-as-áreas)
 - [Relatórios](#relatórios)
@@ -178,6 +179,19 @@ Os lançamentos (fora do cartão) entram na competência pela **data**, inclusiv
 - **Dados antigos:** séries criadas antes dessa marca aparecem como variáveis. O relatório sugere as despesas que se repetem (mesmo tipo, categoria, descrição, valor e cartão em 3+ competências) para marcar como fixas de uma vez. Também dá para marcar/desmarcar na edição do lançamento (*Despesa fixa (recorrente)*) ou em lote (*Atualizar natureza*). Na lista, lançamentos fixos têm o selo **fixa**.
 
 ---
+
+## No celular
+
+Em telas de até 767 px o app muda de formato (acima disso, nada muda):
+
+- **Barra inferior:** Principal, Lançamentos, **+** (nova movimentação, de qualquer tela), Cartões e **Mais** (menu completo).
+- **Lançamentos em lista por dia:** círculo com ícone e cor da categoria, descrição, detalhes e valor. Tocar na linha edita; tocar no **ícone de situação** alterna pago/pendente (na fatura, abre o pagamento); tocar no **círculo** seleciona para as ações em lote. Tocar na fatura mostra as compras.
+- **Topo:** o título escolhe o tipo (receitas, despesas, cartão); lupa e funil buscam e filtram; **⋮** tem Competência/Mensal, áreas juntas ou só a ativa, seleção e exportação.
+- **Resumo:** *Saldo realizado* = recebido − pago no período; *Balanço mensal* = tudo o que está lançado no período. Tocar abre receitas, despesas e cartão.
+- Com várias áreas, a faixa com os nomes abre a escolha das áreas e a competência de cada uma.
+- A lista do celular segue sempre a data; a ordem manual (arrastar) e a coluna Receita ficam no computador.
+
+Os componentes ficam em `client/src/components/mobile/`.
 
 ## Filtros de lançamentos
 

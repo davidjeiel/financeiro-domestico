@@ -25,7 +25,7 @@ export function LoadingOverlay({
     },
     success: {
       icon: CheckCircle2,
-      color: "text-green-500",
+      color: "text-emerald-400",
       bgColor: "bg-green-500/10",
       borderColor: "border-green-500/20",
     },

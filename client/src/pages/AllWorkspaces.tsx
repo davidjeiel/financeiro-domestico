@@ -12,6 +12,11 @@ import { PaymentStatusIcon, paymentStatusLabel, paymentStatusOf } from "@/compon
 import { useSwitchWorkspace } from "@/components/workspace/useWorkspaces";
 import { monthTitle, usePeriodNavigation } from "@/hooks/usePeriodNavigation";
 import { useToday } from "@/hooks/useToday";
+import { useIsMobile } from "@/hooks/useMobile";
+import { HeaderActions, MobileMonthNav, MobilePanel, MobileSearch, TypeTitle } from "@/components/mobile/MobileHeaderControls";
+import { MobileSummary } from "@/components/mobile/MobileSummary";
+import { MobileTransactionList, type MobileRow, type MobileTx } from "@/components/mobile/MobileTransactionList";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   allAtCurrent,
   areaMonth,
@@ -79,6 +84,9 @@ function JointList({
   editable?: boolean;
 }) {
   const [, navigate] = useLocation();
+  const isMobile = useIsMobile();
+  const [searching, setSearching] = useState(false);
+  const [choosingAreas, setChoosingAreas] = useState(false);
   const period = usePeriodNavigation(storageKey, link);
   // Filtros vindos do Dashboard; cada um pode ser tirado na tela.
   const [filters, setFilters] = useState<LinkFilters>(() => ({
@@ -106,6 +114,8 @@ function JointList({
 
   const utils = trpc.useUtils();
   const setDisplayed = trpc.workspace.setDisplayed.useMutation();
+  const { data: categories } = trpc.typology.list.useQuery(undefined, { enabled: isMobile });
+  const { data: me } = trpc.auth.me.useQuery();
   const [query, setQuery] = useState("");
   const [type, setType] = useState<TxType | "all">(link.cartao ? "credit_card" : link.tipo ?? "all");
 
@@ -176,6 +186,11 @@ function JointList({
     if (activeArea?.startDay != null)
       setOffsets(currentOffsets(shownAreas, competencyOfDate(today, activeArea.startDay), today));
   };
+  const onCurrent = perArea
+    ? allAtCurrent(shownAreas, perArea, offsets, today)
+      ? undefined
+      : goAllCurrent
+    : period.goCurrent;
   const cardName = filters.cartao ? areas.flatMap(w => w.rows).find(r => r.jointCardId === filters.cartao)?.card?.name : null;
   const chips: { label: string; clear: LinkFilters }[] = [
     ...(filters.de || filters.ate ? [{ label: rangeLabel(filters), clear: { de: undefined, ate: undefined } }] : []),
@@ -273,74 +288,10 @@ function JointList({
     };
   };
 
-  return (
-    <DashboardLayoutCustom
-      title={title}
-      workspaceLabel={areas.length ? `${displayedCount} de ${areas.length} áreas` : null}
-    >
-      <div className="space-y-5 pb-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <PeriodToolbar
-            viewMode={period.viewMode}
-            onViewModeChange={period.setViewMode}
-            title={hasRange ? rangeLabel(filters) : period.title}
-            subtitle={
-              hasRange
-                ? "datas escolhidas"
-                : mixedPeriods
-                ? "há áreas em outra competência"
-                : period.viewMode === "competency"
-                ? "competência de cada área"
-                : "mês do calendário"
-            }
-            onPrev={() => { clearRange(); period.goPrev(); }}
-            onNext={() => { clearRange(); period.goNext(); }}
-            onCurrent={
-              perArea
-                ? allAtCurrent(shownAreas, perArea, offsets, today)
-                  ? undefined
-                  : goAllCurrent
-                : period.goCurrent
-            }
-            {...(perArea
-              ? { currentLabel: "Atuais", currentHint: "Cada área na competência que contém hoje" }
-              : {})}
-          />
-          {isFetching && (
-            <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="w-4 h-4 animate-spin" /> Lendo as áreas…
-            </span>
-          )}
-        </div>
-
-        {/* Totais (das áreas e filtros visíveis) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            ["Receitas", totals.income, "text-green-500"],
-            ["Despesas", totals.expense, "text-red-500"],
-            ["Cartão", totals.creditCard, "text-sky-500"],
-            ["Saldo", balance, balance >= 0 ? "text-green-500" : "text-red-500"],
-          ].map(([label, value, color]) => (
-            <Card key={label as string} className="p-4">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <p className={`text-xl font-bold ${color}`}>{formatCurrency(value as number)}</p>
-            </Card>
-          ))}
-        </div>
-
-        {/* Áreas: liga/desliga, totais e abrir */}
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Layers className="w-4 h-4 text-primary" />
-            <h2 className="font-semibold">Áreas de trabalho</h2>
-            <span className="text-xs text-muted-foreground">
-              clique para mostrar ou esconder (a escolha fica salva e vale também para o seletor de áreas)
-            </span>
-          </div>
-          {isLoading ? (
+  const areasPanel = isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : error ? (
-            <p className="text-sm text-red-500">{error.message}</p>
+            <p className="text-sm text-red-400">{error.message}</p>
           ) : (
             <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
               {areas.map(w => {
@@ -374,13 +325,13 @@ function JointList({
                         {off ? (
                           <span className="block text-xs text-muted-foreground">oculta · clique para exibir</span>
                         ) : w.error ? (
-                          <span className="flex items-start gap-1 text-xs text-amber-500">
+                          <span className="flex items-start gap-1 text-xs text-amber-400">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {w.error}
                           </span>
                         ) : w.totals ? (
                           <span className="block text-xs text-muted-foreground">
                             {w.rows.length} {w.rows.length === 1 ? "lançamento" : "lançamentos"} · saldo{" "}
-                            <span className={w.totals.balance >= 0 ? "text-green-500" : "text-red-500"}>
+                            <span className={w.totals.balance >= 0 ? "text-emerald-400" : "text-red-400"}>
                               {formatCurrency(w.totals.balance)}
                             </span>
                           </span>
@@ -432,7 +383,249 @@ function JointList({
                 );
               })}
             </div>
+          );
+  const chipsBar = chips.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Filtrando por</span>
+              {chips.map(c => (
+                <button
+                  key={c.label}
+                  type="button"
+                  onClick={() => setFilters(f => ({ ...f, ...c.clear }))}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-primary"
+                  title="Tirar este filtro"
+                >
+                  {c.label} <X className="h-3 w-3" />
+                </button>
+              ))}
+            </div>
+          );
+  const newInActiveArea = editable && activeArea ? () => openArea(activeArea.id, true, { nova: true }) : undefined;
+
+  if (isMobile) {
+    const toMobileTx = (r: (typeof rows)[number]): MobileTx => ({
+      key: r.key,
+      date: r.transactionDate,
+      description: r.description,
+      category: r.category,
+      type: r.type as TxType,
+      amount: r.amount,
+      status: statusOf(r),
+      recurring: r.recurring,
+      estimated: r.isEstimated,
+      responsible: r.responsible !== me?.name ? r.responsible : null,
+      area: { name: nameOf.get(r.workspaceId) ?? "", color: colorOf.get(r.workspaceId) },
+      onOpen:
+        editable && !isSwitching
+          ? () => openArea(r.workspaceId, r.workspaceId === activeArea?.id, { editar: r.id })
+          : undefined,
+    });
+    // Compras no cartão viram uma linha por fatura (cartão + vencimento).
+    const mobileRows: MobileRow[] = [];
+    const invoices = new Map<string, Extract<MobileRow, { kind: "invoice" }>["invoice"]>();
+    for (const r of rows) {
+      const tx = toMobileTx(r);
+      if (!r.card) {
+        mobileRows.push({ kind: "tx", tx });
+        continue;
+      }
+      const key = `${r.jointCardId}:${new Date(r.dueDate).toDateString()}`;
+      let invoice = invoices.get(key);
+      if (!invoice) {
+        invoice = {
+          key,
+          date: r.dueDate,
+          cardName: r.card.name,
+          color: r.card.color,
+          amount: 0,
+          status: statusOf(r),
+          area: tx.area,
+          items: [],
+        };
+        invoices.set(key, invoice);
+        mobileRows.push({ kind: "invoice", invoice });
+      }
+      invoice.amount += r.amount;
+      invoice.items.push(tx);
+    }
+    const paidOf = (t: TxType) => rows.reduce((sum, r) => (r.type === t ? sum + r.paidAmount : sum), 0);
+    const failed = shownAreas.filter(w => w.error);
+
+    return (
+      <DashboardLayoutCustom
+        title={title}
+        workspaceLabel={areas.length ? `${displayedCount} de ${areas.length} áreas` : null}
+        onAdd={newInActiveArea}
+        mobileHeader={{
+          title: (
+            <TypeTitle
+              allLabel={title}
+              value={type}
+              onChange={next => {
+                setType(next);
+                if (next !== "credit_card") setFilters(f => ({ ...f, cartao: undefined }));
+              }}
+            />
+          ),
+          actions: (
+            <HeaderActions
+              searching={searching}
+              onToggleSearch={() => {
+                if (searching) setQuery("");
+                setSearching(!searching);
+              }}
+              viewMode={period.viewMode}
+              onViewModeChange={period.setViewMode}
+              jointToggle={editable}
+              exportCount={rows.length}
+              exportScope={[exportPeriod, ...exportFilters].join(" · ")}
+              exportDisabled={isPlaceholderData}
+              getExportData={getExportData}
+            />
+          ),
+        }}
+      >
+        {searching && <MobileSearch value={query} onChange={setQuery} />}
+        <MobileMonthNav
+          year={period.year}
+          month={period.month}
+          title={hasRange ? rangeLabel(filters) : null}
+          subtitle={
+            hasRange
+              ? "datas escolhidas"
+              : mixedPeriods
+                ? "há áreas em outra competência"
+                : perArea
+                  ? "competência de cada área"
+                  : null
+          }
+          onPrev={() => { clearRange(); period.goPrev(); }}
+          onNext={() => { clearRange(); period.goNext(); }}
+          onCurrent={onCurrent}
+          currentLabel={perArea ? "Ir para a atual de cada área" : undefined}
+        />
+        <MobilePanel>
+          <MobileSummary
+            totals={{
+              ...totals,
+              incomePaid: paidOf("income"),
+              expensePaid: paidOf("expense"),
+              creditCardPaid: paidOf("credit_card"),
+            }}
+            periodLabel={
+              chips.length > 0 || type !== "all" || query.trim() ? "Balanço filtrado" : "Balanço mensal"
+            }
+            estimated={rows.reduce((sum, r) => (r.isEstimated ? sum + r.amount : sum), 0)}
+          />
+          {/* Áreas: legenda das cores; tocar abre a escolha e a competência de cada uma */}
+          <button
+            type="button"
+            onClick={() => setChoosingAreas(true)}
+            className="mt-3 flex min-h-11 w-full items-center gap-3 rounded-xl bg-white/5 px-3 py-2 text-left text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-1">
+              {shownAreas.map(w => (
+                <span key={w.id} className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colorOf.get(w.id) }} />
+                  <span className="truncate">{w.name}</span>
+                </span>
+              ))}
+              {!shownAreas.length && (isLoading ? "Lendo as áreas…" : "Escolher áreas")}
+            </span>
+            {isFetching ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-m-muted" aria-label="Lendo as áreas" />
+            ) : (
+              <ChevronRight className="h-4 w-4 shrink-0 text-m-muted" aria-hidden />
+            )}
+          </button>
+          {error && <p role="alert" className="mt-3 text-sm text-m-out">{error.message}</p>}
+          {failed.map(w => (
+            <p key={w.id} role="alert" className="mt-3 flex items-start gap-1.5 text-[13px] text-amber-400">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>Sem os lançamentos de {w.name}: {w.error}</span>
+            </p>
+          ))}
+          <div className="pt-3 empty:hidden">{chipsBar}</div>
+          {mobileRows.length > 0 ? (
+            <MobileTransactionList rows={mobileRows} categories={categories} />
+          ) : (
+            <p className="py-12 text-center text-m-muted">
+              {isLoading ? "Carregando…" : "Nenhuma movimentação neste período."}
+            </p>
           )}
+        </MobilePanel>
+        <Sheet open={choosingAreas} onOpenChange={setChoosingAreas}>
+          <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-3xl">
+            <SheetHeader className="shrink-0">
+              <SheetTitle className="font-[Inter,sans-serif] tracking-normal">Áreas de trabalho</SheetTitle>
+              <SheetDescription>Toque em uma área para mostrar ou esconder.</SheetDescription>
+            </SheetHeader>
+            <div className="shrink-0 px-4 pb-6">{areasPanel}</div>
+          </SheetContent>
+        </Sheet>
+      </DashboardLayoutCustom>
+    );
+  }
+
+  return (
+    <DashboardLayoutCustom
+      title={title}
+      workspaceLabel={areas.length ? `${displayedCount} de ${areas.length} áreas` : null}
+    >
+      <div className="space-y-5 pb-10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PeriodToolbar
+            viewMode={period.viewMode}
+            onViewModeChange={period.setViewMode}
+            title={hasRange ? rangeLabel(filters) : period.title}
+            subtitle={
+              hasRange
+                ? "datas escolhidas"
+                : mixedPeriods
+                ? "há áreas em outra competência"
+                : period.viewMode === "competency"
+                ? "competência de cada área"
+                : "mês do calendário"
+            }
+            onPrev={() => { clearRange(); period.goPrev(); }}
+            onNext={() => { clearRange(); period.goNext(); }}
+            onCurrent={onCurrent}
+            {...(perArea
+              ? { currentLabel: "Atuais", currentHint: "Cada área na competência que contém hoje" }
+              : {})}
+          />
+          {isFetching && (
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" /> Lendo as áreas…
+            </span>
+          )}
+        </div>
+
+        {/* Totais (das áreas e filtros visíveis) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            ["Receitas", totals.income, "text-emerald-400"],
+            ["Despesas", totals.expense, "text-red-400"],
+            ["Cartão", totals.creditCard, "text-sky-500"],
+            ["Saldo", balance, balance >= 0 ? "text-emerald-400" : "text-red-400"],
+          ].map(([label, value, color]) => (
+            <Card key={label as string} className="p-4">
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <p className={`text-xl font-bold ${color}`}>{formatCurrency(value as number)}</p>
+            </Card>
+          ))}
+        </div>
+
+        {/* Áreas: liga/desliga, totais e abrir */}
+        <Card className="p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Layers className="w-4 h-4 text-primary" />
+            <h2 className="font-semibold">Áreas de trabalho</h2>
+            <span className="text-xs text-muted-foreground">
+              clique para mostrar ou esconder (a escolha fica salva e vale também para o seletor de áreas)
+            </span>
+          </div>
+          {areasPanel}
         </Card>
 
         {/* Lista consolidada */}
@@ -472,22 +665,7 @@ function JointList({
             />
           </div>
 
-          {chips.length > 0 && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Filtrando por</span>
-              {chips.map(c => (
-                <button
-                  key={c.label}
-                  type="button"
-                  onClick={() => setFilters(f => ({ ...f, ...c.clear }))}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-primary"
-                  title="Tirar este filtro"
-                >
-                  {c.label} <X className="h-3 w-3" />
-                </button>
-              ))}
-            </div>
-          )}
+          {chipsBar}
 
           {rows.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
@@ -538,7 +716,7 @@ function JointList({
                       <td className="py-2 px-3">{TYPE_LABELS[r.type as TxType]}</td>
                       <td
                         className={`py-2 px-3 text-right font-semibold whitespace-nowrap ${
-                          r.type === "income" ? "text-green-500" : "text-red-500"
+                          r.type === "income" ? "text-emerald-400" : "text-red-400"
                         } ${r.isEstimated ? "italic opacity-80" : ""}`}
                         title={r.isEstimated ? "Valor estimado pela recorrência" : undefined}
                       >

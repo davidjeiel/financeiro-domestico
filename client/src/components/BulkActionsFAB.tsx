@@ -30,11 +30,13 @@ export default function BulkActionsFAB({
 
   return (
     // Fica acima do botão flutuante "Nova Movimentação".
-    <div className="fixed bottom-24 right-6 flex flex-col gap-3 z-40">
+    // No celular é uma barra horizontal acima da navegação.
+    <div className="fixed bottom-24 right-6 flex flex-col gap-3 z-40 max-md:inset-x-3 max-md:bottom-[calc(6rem+env(safe-area-inset-bottom))] max-md:flex-row max-md:items-center max-md:justify-between max-md:gap-1.5 max-md:rounded-2xl max-md:bg-m-nav max-md:p-2 max-md:shadow-xl">
       {/* Badge com contagem */}
       <div className="flex justify-end">
-        <div className="bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-semibold">
-          {selectedCount} selecionado{selectedCount > 1 ? "s" : ""}
+        <div className="bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-semibold max-md:bg-transparent max-md:px-2 max-md:text-foreground">
+          {selectedCount}
+          <span className="max-[400px]:sr-only"> selecionado{selectedCount > 1 ? "s" : ""}</span>
         </div>
       </div>
 
@@ -43,7 +45,7 @@ export default function BulkActionsFAB({
         <Button
           onClick={onMarkPaid}
           disabled={markingPaid}
-          className="h-14 w-14 rounded-full shadow-lg hover:shadow-xl transition-all bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center p-0"
+          className="h-14 w-14 max-md:h-11 max-md:w-11 rounded-full shadow-lg hover:shadow-xl transition-all bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center p-0"
           title="Marcar selecionados como pagos"
           aria-label="Marcar selecionados como pagos"
         >
@@ -54,7 +56,7 @@ export default function BulkActionsFAB({
         <Button
           onClick={onMarkUnpaid}
           disabled={markingPaid}
-          className="h-14 w-14 rounded-full shadow-lg hover:shadow-xl transition-all bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center p-0"
+          className="h-14 w-14 max-md:h-11 max-md:w-11 rounded-full shadow-lg hover:shadow-xl transition-all bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center p-0"
           title="Marcar selecionados como em aberto"
           aria-label="Marcar selecionados como em aberto"
         >
@@ -65,7 +67,7 @@ export default function BulkActionsFAB({
       {/* Botão de Edição */}
       <Button
         onClick={onEdit}
-        className="h-14 w-14 rounded-full shadow-lg hover:shadow-xl transition-all bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center p-0"
+        className="h-14 w-14 max-md:h-11 max-md:w-11 rounded-full shadow-lg hover:shadow-xl transition-all bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center p-0"
         title="Editar selecionados"
       >
         <Edit3 className="w-6 h-6" />
@@ -75,7 +77,7 @@ export default function BulkActionsFAB({
       {onTransfer && (
         <Button
           onClick={onTransfer}
-          className="h-14 w-14 rounded-full shadow-lg hover:shadow-xl transition-all bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center p-0"
+          className="h-14 w-14 max-md:h-11 max-md:w-11 rounded-full shadow-lg hover:shadow-xl transition-all bg-slate-600 hover:bg-slate-700 text-white flex items-center justify-center p-0"
           title="Transferir para outra área de trabalho"
           aria-label="Transferir para outra área de trabalho"
         >
@@ -86,7 +88,7 @@ export default function BulkActionsFAB({
       {/* Botão de Exclusão */}
       <Button
         onClick={onDelete}
-        className="h-14 w-14 rounded-full shadow-lg hover:shadow-xl transition-all bg-red-600 hover:bg-red-700 text-white flex items-center justify-center p-0"
+        className="h-14 w-14 max-md:h-11 max-md:w-11 rounded-full shadow-lg hover:shadow-xl transition-all bg-red-600 hover:bg-red-700 text-white flex items-center justify-center p-0"
         title="Deletar selecionados"
       >
         <Trash2 className="w-6 h-6" />

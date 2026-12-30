@@ -210,7 +210,7 @@ export default function Transactions() {
                     <option value="expense">Despesa</option>
                     <option value="credit_card">Cartão de Crédito</option>
                   </select>
-                  {errors.type && <p className="text-red-600 text-sm mt-1">{errors.type.message}</p>}
+                  {errors.type && <p className="text-red-400 text-sm mt-1">{errors.type.message}</p>}
                 </div>
 
                 {/* Category */}
@@ -229,7 +229,7 @@ export default function Transactions() {
                       </option>
                     ))}
                   </select>
-                  {errors.category && <p className="text-red-600 text-sm mt-1">{errors.category.message}</p>}
+                  {errors.category && <p className="text-red-400 text-sm mt-1">{errors.category.message}</p>}
                 </div>
 
                 {/* Credit Card (if applicable) */}
@@ -277,7 +277,7 @@ export default function Transactions() {
                     placeholder="0.00"
                     className="input-elegant w-full"
                   />
-                  {errors.amount && <p className="text-red-600 text-sm mt-1">{errors.amount.message}</p>}
+                  {errors.amount && <p className="text-red-400 text-sm mt-1">{errors.amount.message}</p>}
                 </div>
 
                 {/* Date */}
@@ -290,7 +290,7 @@ export default function Transactions() {
                     type="date"
                     className="input-elegant w-full"
                   />
-                  {errors.transactionDate && <p className="text-red-600 text-sm mt-1">{errors.transactionDate.message}</p>}
+                  {errors.transactionDate && <p className="text-red-400 text-sm mt-1">{errors.transactionDate.message}</p>}
                 </div>
 
                 {/* Notes */}
@@ -395,7 +395,7 @@ export default function Transactions() {
                                 setLinks(links.filter((_, i) => i !== idx));
                                 toast.success('Link removido');
                               }}
-                              className="h-7 w-7 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                              className="h-7 w-7 p-0 text-red-400 hover:text-red-400 hover:bg-red-500/10"
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
@@ -481,18 +481,18 @@ export default function Transactions() {
                       <td className="py-3 px-4">
                         <span className={`px-3 py-1 rounded-full text-sm font-medium ${
                           transaction.type === "income"
-                            ? "bg-green-100 text-green-700"
+                            ? "bg-emerald-500/10 text-emerald-400"
                             : transaction.type === "expense"
-                            ? "bg-red-100 text-red-700"
-                            : "bg-blue-100 text-blue-700"
+                            ? "bg-red-500/10 text-red-400"
+                            : "bg-blue-500/10 text-blue-400"
                         }`}>
                           {transaction.type === "income" ? "Receita" : transaction.type === "expense" ? "Despesa" : "Cartão"}
                         </span>
                       </td>
                       <td className={`py-3 px-4 text-right font-semibold ${
                         transaction.type === "income"
-                          ? "text-green-600"
-                          : "text-red-600"
+                          ? "text-emerald-400"
+                          : "text-red-400"
                       }`}>
                         {transaction.type === "income" ? "+" : "-"}{formatCurrency(transaction.amount)}
                       </td>

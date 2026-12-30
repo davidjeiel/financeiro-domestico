@@ -128,7 +128,7 @@ export const FilterPriorityManager: React.FC<FilterPriorityManagerProps> = ({
                       size="sm"
                       variant="ghost"
                       onClick={() => handleRemoveFilter(filter.key)}
-                      className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                      className="h-6 w-6 p-0 text-red-400 hover:text-red-400 hover:bg-red-500/10"
                     >
                       <Trash2 className="w-3 h-3" />
                     </Button>

@@ -165,7 +165,7 @@ export default function BulkTransactionActions({
 
             {action === "delete" && (
               <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
-                <p className="text-sm text-red-600 font-medium">
+                <p className="text-sm text-red-400 font-medium">
                   ⚠️ Esta ação deletará {selectedIds.length} transação(ões) permanentemente.
                 </p>
               </div>

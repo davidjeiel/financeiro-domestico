@@ -114,9 +114,9 @@ export default function CategoriesManagement() {
   };
 
   const typeColors: Record<TransactionType, string> = {
-    income: "bg-green-50 border-green-200",
-    expense: "bg-red-50 border-red-200",
-    credit_card: "bg-blue-50 border-blue-200",
+    income: "bg-emerald-500/10 border-emerald-500/30",
+    expense: "bg-red-500/10 border-red-500/30",
+    credit_card: "bg-blue-500/10 border-blue-500/30",
   };
 
   return (
@@ -270,7 +270,7 @@ export default function CategoriesManagement() {
                               size="sm"
                               onClick={() => handleDelete(category.id)}
                             >
-                              <Trash2 className="w-4 h-4 text-red-500" />
+                              <Trash2 className="w-4 h-4 text-red-400" />
                             </Button>
                           </div>
                         </div>

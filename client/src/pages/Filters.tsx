@@ -196,7 +196,7 @@ export default function Filters() {
                   placeholder="Ex: Mercado no cartão"
                   className="input-elegant"
                 />
-                {nameError && <p className="text-red-500 text-sm mt-1">Nome do filtro é obrigatório</p>}
+                {nameError && <p className="text-red-400 text-sm mt-1">Nome do filtro é obrigatório</p>}
               </div>
               <div>
                 <label className="form-label block mb-2">Descrição contém</label>

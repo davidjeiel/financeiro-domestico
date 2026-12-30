@@ -280,7 +280,7 @@ export function TransferTransactionsDialog({
                 <Loader2 className="w-4 h-4 animate-spin" /> Lendo a área de destino…
               </p>
             )}
-            {preview.error && <p className="text-sm text-red-600">{preview.error.message}</p>}
+            {preview.error && <p className="text-sm text-red-400">{preview.error.message}</p>}
 
             {p && !preview.isFetching && (
               <>
@@ -312,7 +312,7 @@ export function TransferTransactionsDialog({
 
                 {((mode === "move" && p.allocationsRemoved > 0) || p.responsiblesUnmatched > 0) && (
                   <div className="rounded-md bg-amber-500/10 p-3 text-sm space-y-1">
-                    <p className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
+                    <p className="flex items-center gap-1.5 font-medium text-amber-400">
                       <AlertTriangle className="w-4 h-4" /> Atenção
                     </p>
                     {mode === "move" && p.allocationsRemoved > 0 && (

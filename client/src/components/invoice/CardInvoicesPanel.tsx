@@ -118,11 +118,11 @@ export function CardInvoicesPanel({ card }: { card: { id: number; name: string; 
             </div>
             <div className="rounded-md bg-green-500/10 p-2">
               <p className="text-xs text-muted-foreground">Pago</p>
-              <p className="font-semibold tabular-nums text-green-600">{formatCurrency(totals.paid)}</p>
+              <p className="font-semibold tabular-nums text-emerald-400">{formatCurrency(totals.paid)}</p>
             </div>
             <div className="rounded-md bg-amber-500/10 p-2">
               <p className="text-xs text-muted-foreground">Em aberto</p>
-              <p className="font-semibold tabular-nums text-amber-600">{formatCurrency(Math.max(totals.total - totals.paid, 0))}</p>
+              <p className="font-semibold tabular-nums text-amber-400">{formatCurrency(Math.max(totals.total - totals.paid, 0))}</p>
             </div>
           </div>
 
@@ -134,8 +134,8 @@ export function CardInvoicesPanel({ card }: { card: { id: number; name: string; 
                 inv.paid <= 0
                   ? { label: "Aberta", cls: "bg-muted text-muted-foreground" }
                   : open < 0.005
-                    ? { label: "Paga", cls: "bg-green-500/10 text-green-600" }
-                    : { label: `Parcial · falta ${formatCurrency(open)}`, cls: "bg-amber-500/10 text-amber-600" };
+                    ? { label: "Paga", cls: "bg-green-500/10 text-emerald-400" }
+                    : { label: `Parcial · falta ${formatCurrency(open)}`, cls: "bg-amber-500/10 text-amber-400" };
               const due = new Date(inv.dueDate);
               return (
                 <li key={inv.id}>

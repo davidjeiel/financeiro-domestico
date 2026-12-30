@@ -31,11 +31,11 @@ export function PeriodToolbar({
   currentHint?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:justify-center">
       <div
         role="radiogroup"
         aria-label="Exibir por"
-        className="inline-flex rounded-md border border-border p-0.5 bg-muted/40"
+        className="inline-flex rounded-md border border-border p-0.5 bg-muted/40 max-md:w-full max-md:[&>button]:flex-1 max-md:[&>button]:py-1.5"
       >
         {MODES.map(([mode, label, hint]) => (
           <button

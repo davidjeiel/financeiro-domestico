@@ -134,11 +134,11 @@ export default function Settings() {
   const getTypeColor = (type: string) => {
     switch (type) {
       case "income":
-        return "bg-green-500/10 text-green-500";
+        return "bg-green-500/10 text-emerald-400";
       case "expense":
-        return "bg-red-500/10 text-red-500";
+        return "bg-red-500/10 text-red-400";
       case "credit_card":
-        return "bg-blue-500/10 text-blue-500";
+        return "bg-blue-500/10 text-blue-400";
       default:
         return "bg-gray-500/10 text-gray-500";
     }
@@ -182,7 +182,7 @@ export default function Settings() {
                     className="input-elegant w-full"
                   />
                   {errors.name && (
-                    <p className="text-red-600 text-sm mt-1">{errors.name.message}</p>
+                    <p className="text-red-400 text-sm mt-1">{errors.name.message}</p>
                   )}
                 </div>
 
@@ -290,7 +290,7 @@ export default function Settings() {
                       <button
                         type="button"
                         onClick={() => setTypologyLinks(typologyLinks.filter((_, i) => i !== idx))}
-                        className="text-red-600 hover:text-red-700 text-sm font-medium"
+                        className="text-red-400 hover:text-red-400 text-sm font-medium"
                       >
                         Remover
                       </button>

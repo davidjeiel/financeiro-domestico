@@ -13,8 +13,8 @@ export default function Lancamentos() {
   // Espera saber quantas áreas há: as telas leem os filtros da URL ao abrir.
   if (!ready) {
     return (
-      <DashboardLayoutCustom title="Movimentações">
-        <div className="space-y-4">
+      <DashboardLayoutCustom title="Movimentações" mobileHeader={{ title: "Movimentações" }}>
+        <div className="space-y-4 max-md:p-5">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>

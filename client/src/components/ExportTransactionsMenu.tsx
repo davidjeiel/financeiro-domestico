@@ -25,6 +25,16 @@ interface Props {
   getData: () => TransactionExport;
 }
 
+/** Baixa o arquivo e avisa se deu certo. */
+export function exportTransactions(getData: () => TransactionExport, format: ExportFormat) {
+  try {
+    toast.success(`Exportado: ${downloadTransactions(getData(), format)}`);
+  } catch (error) {
+    console.error("Erro ao exportar lançamentos:", error);
+    toast.error("Não foi possível exportar os lançamentos");
+  }
+}
+
 /** Exporta os lançamentos exibidos, com o período e os filtros da tela. */
 export function ExportTransactionsMenu({
   count,
@@ -32,14 +42,7 @@ export function ExportTransactionsMenu({
   disabled,
   getData,
 }: Props) {
-  const handleExport = (format: ExportFormat) => {
-    try {
-      toast.success(`Exportado: ${downloadTransactions(getData(), format)}`);
-    } catch (error) {
-      console.error("Erro ao exportar lançamentos:", error);
-      toast.error("Não foi possível exportar os lançamentos");
-    }
-  };
+  const handleExport = (format: ExportFormat) => exportTransactions(getData, format);
 
   return (
     <DropdownMenu>

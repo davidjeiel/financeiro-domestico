@@ -64,14 +64,14 @@ export const ColumnSelector: React.FC<ColumnSelectorProps> = ({
             <div className="flex gap-1">
               <button
                 onClick={handleShowAll}
-                className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                className="text-xs text-blue-400 hover:text-blue-400 font-medium"
               >
                 Todas
               </button>
               <span className="text-xs text-muted-foreground">/</span>
               <button
                 onClick={handleHideAll}
-                className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                className="text-xs text-blue-400 hover:text-blue-400 font-medium"
               >
                 Nenhuma
               </button>
