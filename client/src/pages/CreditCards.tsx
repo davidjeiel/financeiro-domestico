@@ -118,7 +118,7 @@ export default function CreditCards() {
                     placeholder="Ex: Cartão Visa"
                     className="input-elegant w-full"
                   />
-                  {errors.name && <p className="text-red-600 text-sm mt-1">{errors.name.message}</p>}
+                  {errors.name && <p className="text-red-400 text-sm mt-1">{errors.name.message}</p>}
                 </div>
 
                 {/* Last Digits */}
@@ -148,7 +148,7 @@ export default function CreditCards() {
                     placeholder="10"
                     className="input-elegant w-full"
                   />
-                  {errors.cutoffDay && <p className="text-red-600 text-sm mt-1">{errors.cutoffDay.message}</p>}
+                  {errors.cutoffDay && <p className="text-red-400 text-sm mt-1">{errors.cutoffDay.message}</p>}
                 </div>
 
                 {/* Due Day */}
@@ -164,7 +164,7 @@ export default function CreditCards() {
                     placeholder="20"
                     className="input-elegant w-full"
                   />
-                  {errors.dueDay && <p className="text-red-600 text-sm mt-1">{errors.dueDay.message}</p>}
+                  {errors.dueDay && <p className="text-red-400 text-sm mt-1">{errors.dueDay.message}</p>}
                 </div>
 
                 {/* Limit */}

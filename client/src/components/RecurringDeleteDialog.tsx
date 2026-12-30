@@ -215,7 +215,7 @@ export function RecurringDeleteDialog({ transactionId, open, onClose, onDeleted 
         )}
 
         {scope !== "this" && (
-          <p className="flex items-start gap-2 text-xs text-amber-500">
+          <p className="flex items-start gap-2 text-xs text-amber-400">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             Não dá para desfazer. Vínculos com receitas desses lançamentos também são removidos.
           </p>

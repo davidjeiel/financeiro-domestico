@@ -185,12 +185,12 @@ export default function Dashboard() {
     <DashboardLayoutCustom title="Dashboard" workspaceLabel={joint ? `${areaCount} áreas` : undefined}>
       <div className="space-y-5 sm:space-y-8">
         {joint && jointQuery.error && (
-          <p role="alert" className="text-sm text-red-500">
+          <p role="alert" className="text-sm text-red-400">
             Não foi possível juntar as áreas: {jointQuery.error.message}
           </p>
         )}
         {jointData?.failed.map(f => (
-          <p key={f.name} role="alert" className="text-sm text-amber-500">
+          <p key={f.name} role="alert" className="text-sm text-amber-400">
             Os totais não incluem a área {f.name}: {f.error}
           </p>
         ))}
@@ -310,7 +310,7 @@ export default function Dashboard() {
                     </div>
                     <p
                       className={`shrink-0 font-semibold tabular-nums ${
-                        t.type === "income" ? "text-green-600" : t.type === "expense" ? "text-red-600" : "text-blue-600"
+                        t.type === "income" ? "text-emerald-400" : t.type === "expense" ? "text-red-400" : "text-blue-400"
                       }`}
                     >
                       {t.type === "income" ? "+" : "-"}{formatCurrency(t.amount)}
@@ -409,8 +409,8 @@ function SummaryCard({
       {paid && open && (
         <div className="mt-auto pt-3 flex flex-wrap gap-1.5 sm:gap-2 @[24rem]:mt-0 @[24rem]:pt-0 @[24rem]:flex-col @[24rem]:items-end">
           {[
-            { ...paid, situacao: "pago" as const, cls: "bg-green-500/10 text-green-700 dark:text-green-400 hover:bg-green-500/20" },
-            { ...open, situacao: "aberto" as const, cls: "bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20" },
+            { ...paid, situacao: "pago" as const, cls: "bg-green-500/10 text-emerald-400 hover:bg-green-500/20" },
+            { ...open, situacao: "aberto" as const, cls: "bg-amber-500/10 text-amber-400 hover:bg-amber-500/20" },
           ].map(item => (
             <button
               key={item.situacao}
@@ -449,8 +449,8 @@ function CardInvoiceSummary({ totals, label }: { totals: CardTotals | undefined;
     totals.paid <= 0
       ? { label: "Aberta", className: "text-muted-foreground" }
       : open < 0.005
-        ? { label: "Paga", className: "text-green-600" }
-        : { label: `Falta ${formatCurrency(open)}`, className: "text-amber-600" };
+        ? { label: "Paga", className: "text-emerald-400" }
+        : { label: `Falta ${formatCurrency(open)}`, className: "text-amber-400" };
   return (
     <div className="text-right">
       <p className="text-xs text-muted-foreground">

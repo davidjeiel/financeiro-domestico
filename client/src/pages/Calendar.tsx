@@ -32,7 +32,7 @@ const TYPE_DOT: Record<CalendarEvent["type"], string> = {
   credit_card: "bg-blue-500",
 };
 const TYPE_TEXT: Record<CalendarEvent["type"], string> = {
-  income: "text-green-500",
+  income: "text-emerald-400",
   expense: "text-red-400",
   credit_card: "text-blue-400",
 };
@@ -43,7 +43,7 @@ function signed(event: Pick<CalendarEvent, "type" | "amount">) {
 
 function TotalsBlock({ totals }: { totals: CalendarTotals }) {
   const rows = [
-    { label: "Receitas", value: totals.income, className: "text-green-500", sign: "+" },
+    { label: "Receitas", value: totals.income, className: "text-emerald-400", sign: "+" },
     { label: "Despesas", value: totals.expense, className: "text-red-400", sign: "−" },
     { label: "Cartão (faturas)", value: totals.creditCard, className: "text-blue-400", sign: "−" },
   ];
@@ -217,7 +217,7 @@ export default function Calendar() {
       return (
         <span className="fd-month-summary">
           <span>{t.count} lanç.</span>
-          <span className={t.balance < 0 ? "text-red-400" : "text-green-500"}>{formatCurrency(t.balance)}</span>
+          <span className={t.balance < 0 ? "text-red-400" : "text-emerald-400"}>{formatCurrency(t.balance)}</span>
         </span>
       );
     }
@@ -475,7 +475,7 @@ export default function Calendar() {
                           <span className="font-medium text-foreground">{monthTitle(new Date(y, m - 1, 1))}</span>
                           <span className="text-right text-xs text-muted-foreground">
                             {t.count} lanç. ·{" "}
-                            <span className={`font-semibold ${t.balance < 0 ? "text-red-400" : "text-green-500"}`}>
+                            <span className={`font-semibold ${t.balance < 0 ? "text-red-400" : "text-emerald-400"}`}>
                               {formatCurrency(t.balance)}
                             </span>
                           </span>

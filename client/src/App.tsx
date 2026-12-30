@@ -1,5 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useIsMobile } from "@/hooks/useMobile";
 import NotFound from "@/pages/NotFound";
 import Dashboard from "@/pages/Dashboard";
 import Lancamentos from "@/pages/Lancamentos";
@@ -59,6 +60,11 @@ function AppRouter() {
   );
 }
 
+/** No celular os avisos saem no topo: embaixo cobririam a navegação e os botões dos formulários. */
+function AppToaster() {
+  return <Toaster position={useIsMobile() ? "top-center" : "bottom-right"} />;
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -67,7 +73,7 @@ function App() {
         // switchable
       >
         <TooltipProvider>
-          <Toaster />
+          <AppToaster />
           <AppRouter />
         </TooltipProvider>
       </ThemeProvider>

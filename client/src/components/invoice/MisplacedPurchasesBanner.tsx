@@ -48,7 +48,7 @@ export function MisplacedPurchasesBanner() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-        <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
+        <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
         <p className="flex-1 min-w-[14rem]">
           <strong>
             {items.length} {items.length === 1 ? "compra no cartão está" : "compras no cartão estão"} na fatura errada.
@@ -107,7 +107,7 @@ export function MisplacedPurchasesBanner() {
                     <span className="flex items-center gap-1 text-xs whitespace-nowrap">
                       <span className="text-red-400 line-through">vence {fmt(item.fromDueDate)}</span>
                       <ArrowRight className="w-3 h-3" />
-                      <span className="text-green-500">vence {fmt(item.toDueDate)}</span>
+                      <span className="text-emerald-400">vence {fmt(item.toDueDate)}</span>
                     </span>
                   </label>
                 </li>

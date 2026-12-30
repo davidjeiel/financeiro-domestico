@@ -121,7 +121,7 @@ export function CalculatorPopover({
               }
             }}
           />
-          <p className={`text-xs h-4 ${error ? "text-red-600" : "text-muted-foreground"}`}>
+          <p className={`text-xs h-4 ${error ? "text-red-400" : "text-muted-foreground"}`}>
             {error ?? (preview !== null && expr.trim() ? `= ${formatCurrency(roundCents(preview))}` : "")}
           </p>
         </div>

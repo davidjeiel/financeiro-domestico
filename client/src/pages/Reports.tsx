@@ -99,19 +99,19 @@ export default function Reports() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card className="p-6">
             <p className="text-sm text-muted-foreground mb-2">Total de Receitas</p>
-            <p className="text-3xl font-bold text-green-600">
+            <p className="text-3xl font-bold text-emerald-400">
               {formatCurrency(summary.income)}
             </p>
           </Card>
           <Card className="p-6">
             <p className="text-sm text-muted-foreground mb-2">Total de Despesas</p>
-            <p className="text-3xl font-bold text-red-600">
+            <p className="text-3xl font-bold text-red-400">
               {formatCurrency(summary.expense)}
             </p>
           </Card>
           <Card className="p-6">
             <p className="text-sm text-muted-foreground mb-2">Cartão de Crédito</p>
-            <p className="text-3xl font-bold text-blue-600">
+            <p className="text-3xl font-bold text-blue-400">
               {formatCurrency(summary.creditCard)}
             </p>
           </Card>

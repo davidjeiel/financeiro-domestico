@@ -8,9 +8,9 @@ const LABELS: Record<"income" | "expense", Record<PaymentStatus, string>> = {
 };
 
 const STYLES: Record<PaymentStatus, string> = {
-  paid: "text-green-500 bg-green-500/10 hover:bg-green-500/20",
-  pending: "text-amber-500 bg-amber-500/10 hover:bg-amber-500/20",
-  overdue: "text-red-500 bg-red-500/10 hover:bg-red-500/20",
+  paid: "text-emerald-400 bg-green-500/10 hover:bg-green-500/20",
+  pending: "text-amber-400 bg-amber-500/10 hover:bg-amber-500/20",
+  overdue: "text-red-400 bg-red-500/10 hover:bg-red-500/20",
   partial: "text-sky-500 bg-sky-500/10 hover:bg-sky-500/20",
 };
 

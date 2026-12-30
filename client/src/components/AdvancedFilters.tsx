@@ -102,7 +102,7 @@ export const AdvancedFilters: React.FC<AdvancedFiltersProps> = ({
       )}
 
       {isExpanded && (
-        <Card className={embedded ? "p-0 space-y-3 bg-transparent border-0 shadow-none" : "p-4 space-y-3 bg-muted/50"}>
+        <Card className={embedded ? "p-0 space-y-3 bg-transparent bg-none backdrop-blur-none rounded-none border-0! shadow-none" : "p-4 space-y-3 bg-muted/50"}>
           {/* Type Filter */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

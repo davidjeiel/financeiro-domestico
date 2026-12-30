@@ -11,6 +11,7 @@
  */
 import type { SheetStore } from "./sheetStore";
 import type { Transaction } from "./schema";
+import { transactionPaidAmount } from "@/lib/transactionFilters";
 import { invoiceDueDateOf, monthOfTransaction, transactionsInRangeOf } from "./db";
 
 export type PeriodMode = "competency" | "monthly";
@@ -61,6 +62,8 @@ export type ConsolidatedRow = {
   type: Transaction["type"];
   amount: number;
   isPaid: boolean;
+  /** Quanto já foi pago/recebido (compra no cartão: a parte dela no que foi pago da fatura). */
+  paidAmount: number;
   isEstimated: boolean;
   recurring: boolean;
   /** Vencimento: da fatura (cartão), do lançamento ou a própria data. */
@@ -101,11 +104,13 @@ export function consolidateWorkspace(
 
     const card = t.type === "credit_card" && t.creditCardId ? cards.get(t.creditCardId) : undefined;
     let invoiceStatus: ConsolidatedRow["invoiceStatus"] = null;
+    let paidAmount = t.isPaid ? amount / 100 : 0;
     if (card) {
       const inv = s.find("invoices", i => i.creditCardId === card.id && i.competencyId === t.competencyId);
       const total = cents(inv?.totalAmount);
       const paid = cents(inv?.paidAmount);
       invoiceStatus = inv && total > 0 && paid >= total ? "paid" : paid > 0 ? "partial" : "open";
+      paidAmount = transactionPaidAmount(t, inv);
     }
     return {
       key: `${workspaceId}:${t.id}`,
@@ -117,6 +122,7 @@ export function consolidateWorkspace(
       type: t.type,
       amount: amount / 100,
       isPaid: !!t.isPaid,
+      paidAmount,
       isEstimated: !!t.isEstimated,
       recurring: !!t.recurrence,
       dueDate: (card && invoiceDueDateOf(s, t)) || t.dueDate || t.transactionDate,

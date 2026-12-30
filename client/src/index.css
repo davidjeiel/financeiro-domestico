@@ -31,6 +31,13 @@
   --color-field-hover: var(--field-hover);
   --color-surface-raised: var(--surface-raised);
   --color-ring: var(--ring);
+  --color-m-top: var(--m-top);
+  --color-m-panel: var(--m-panel);
+  --color-m-nav: var(--m-nav);
+  --color-m-action: var(--m-action);
+  --color-m-muted: var(--m-muted);
+  --color-m-in: var(--m-in);
+  --color-m-out: var(--m-out);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -47,87 +54,95 @@
 }
 
 :root {
-  --primary: oklch(0.7 0.2 280);
-  --primary-foreground: oklch(0.98 0.01 0);
-  --sidebar-primary: oklch(0.65 0.18 280);
-  --sidebar-primary-foreground: oklch(0.98 0.01 0);
-  --chart-1: oklch(0.7 0.2 280);
-  --chart-2: oklch(0.65 0.18 260);
-  --chart-3: oklch(0.6 0.15 240);
-  --chart-4: oklch(0.55 0.12 220);
-  --chart-5: oklch(0.5 0.1 200);
+  /* Paleta: verde-menta sobre preto esverdeado e cards azul-petróleo escuros. */
+  --primary: #22eba4;
+  --primary-foreground: #05140e;
+  --sidebar-primary: #22eba4;
+  --sidebar-primary-foreground: #05140e;
+  --chart-1: #22eba4;
+  --chart-2: #38bdf8;
+  --chart-3: #a3e635;
+  --chart-4: #14b8a6;
+  --chart-5: #64748b;
   --radius: 0.65rem;
-  --background: oklch(0.11 0.01 280);
-  --foreground: oklch(0.92 0.01 0);
-  --card: oklch(0.15 0.01 280);
-  --card-foreground: oklch(0.92 0.01 0);
-  --popover: oklch(0.15 0.01 280);
-  --popover-foreground: oklch(0.92 0.01 0);
-  --secondary: oklch(0.18 0.01 280);
-  --secondary-foreground: oklch(0.85 0.01 0);
-  --muted: oklch(0.25 0.01 280);
-  --muted-foreground: oklch(0.65 0.01 0);
-  --accent: oklch(0.25 0.01 280);
-  --accent-foreground: oklch(0.95 0.01 0);
+  /* Celular: topo escuro, painel azul-petróleo, barra inferior e botão "+" */
+  --m-top: #0b1113;
+  --m-panel: #141b22;
+  --m-nav: #1b252b;
+  --m-action: #22eba4;
+  --m-muted: #a3afb9;
+  --m-in: #2fe39f;
+  --m-out: #ff7d78;
+  --background: #0b1113;
+  --foreground: #e9eff1;
+  --card: #121921;
+  --card-foreground: #e9eff1;
+  --popover: #161f27;
+  --popover-foreground: #e9eff1;
+  --secondary: #1a232b;
+  --secondary-foreground: #d5dde1;
+  --muted: #232d37;
+  --muted-foreground: #99a5af;
+  --accent: #232d37;
+  --accent-foreground: #f2f7f8;
   --destructive: oklch(0.65 0.2 30);
   --destructive-foreground: oklch(0.98 0.01 0);
-  --border: oklch(0.2 0.01 280);
+  --border: #222c35;
   /* Borda dos campos de formulário (visível sobre o modal) */
-  --input: oklch(0.42 0.02 280);
+  --input: #40505b;
   /* Fundo dos campos: mais escuro que o modal, para o campo "afundar" */
-  --field: oklch(0.1 0.008 280);
-  --field-hover: oklch(0.12 0.01 280);
+  --field: #090e11;
+  --field-hover: #0d1417;
   /* Superfície de modais: mais clara que a página e que os cards */
-  --surface-raised: oklch(0.19 0.014 280);
-  --ring: oklch(0.7 0.2 280);
-  --sidebar: oklch(0.12 0.01 280);
-  --sidebar-foreground: oklch(0.92 0.01 0);
-  --sidebar-accent: oklch(0.25 0.01 280);
-  --sidebar-accent-foreground: oklch(0.98 0.01 0);
-  --sidebar-border: oklch(0.2 0.01 280);
-  --sidebar-ring: oklch(0.7 0.2 280);
+  --surface-raised: #151d24;
+  --ring: #22eba4;
+  --sidebar: #0e1519;
+  --sidebar-foreground: #e9eff1;
+  --sidebar-accent: #232d37;
+  --sidebar-accent-foreground: #f2f7f8;
+  --sidebar-border: #222c35;
+  --sidebar-ring: #22eba4;
 }
 
 .dark {
-  /* Vercel-like Dark Theme */
-  --primary: oklch(0.7 0.2 280);
-  --primary-foreground: oklch(0.98 0.01 0);
-  --sidebar-primary: oklch(0.65 0.18 280);
-  --sidebar-primary-foreground: oklch(0.98 0.01 0);
-  --background: oklch(0.11 0.01 280);
-  --foreground: oklch(0.92 0.01 0);
-  --card: oklch(0.15 0.01 280);
-  --card-foreground: oklch(0.92 0.01 0);
-  --popover: oklch(0.15 0.01 280);
-  --popover-foreground: oklch(0.92 0.01 0);
-  --secondary: oklch(0.18 0.01 280);
-  --secondary-foreground: oklch(0.85 0.01 0);
-  --muted: oklch(0.25 0.01 280);
-  --muted-foreground: oklch(0.65 0.01 0);
-  --accent: oklch(0.25 0.01 280);
-  --accent-foreground: oklch(0.95 0.01 0);
+  --primary: #22eba4;
+  --primary-foreground: #05140e;
+  --sidebar-primary: #22eba4;
+  --sidebar-primary-foreground: #05140e;
+  --background: #0b1113;
+  --foreground: #e9eff1;
+  --card: #121921;
+  --card-foreground: #e9eff1;
+  --popover: #161f27;
+  --popover-foreground: #e9eff1;
+  --secondary: #1a232b;
+  --secondary-foreground: #d5dde1;
+  --muted: #232d37;
+  --muted-foreground: #99a5af;
+  --accent: #232d37;
+  --accent-foreground: #f2f7f8;
   --destructive: oklch(0.65 0.2 30);
   --destructive-foreground: oklch(0.98 0.01 0);
-  --border: oklch(0.2 0.01 280);
+  --border: #222c35;
   /* Borda dos campos de formulário (visível sobre o modal) */
-  --input: oklch(0.42 0.02 280);
+  --input: #40505b;
   /* Fundo dos campos: mais escuro que o modal, para o campo "afundar" */
-  --field: oklch(0.1 0.008 280);
-  --field-hover: oklch(0.12 0.01 280);
+  --field: #090e11;
+  --field-hover: #0d1417;
   /* Superfície de modais: mais clara que a página e que os cards */
-  --surface-raised: oklch(0.19 0.014 280);
-  --ring: oklch(0.7 0.2 280);
-  --chart-1: oklch(0.7 0.2 280);
-  --chart-2: oklch(0.65 0.18 260);
-  --chart-3: oklch(0.6 0.15 240);
-  --chart-4: oklch(0.55 0.12 220);
-  --chart-5: oklch(0.5 0.1 200);
-  --sidebar: oklch(0.12 0.01 280);
-  --sidebar-foreground: oklch(0.92 0.01 0);
-  --sidebar-accent: oklch(0.25 0.01 280);
-  --sidebar-accent-foreground: oklch(0.98 0.01 0);
-  --sidebar-border: oklch(0.2 0.01 280);
-  --sidebar-ring: oklch(0.7 0.2 280);
+  --surface-raised: #151d24;
+  --ring: #22eba4;
+  --chart-1: #22eba4;
+  --chart-2: #38bdf8;
+  --chart-3: #a3e635;
+  --chart-4: #14b8a6;
+  --chart-5: #64748b;
+  --sidebar: #0e1519;
+  --sidebar-foreground: #e9eff1;
+  --sidebar-accent: #232d37;
+  --sidebar-accent-foreground: #f2f7f8;
+  --sidebar-border: #222c35;
+  --sidebar-ring: #22eba4;
 }
 
 /*
@@ -135,7 +150,7 @@
  * fino (ruído) que dá a textura "jateada" e um filete de luz na borda superior.
  */
 @utility glass {
-  background-color: oklch(0.2 0.015 280 / 0.45);
+  background-color: oklch(0.24 0.02 240 / 0.45);
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(145deg, oklch(1 0 0 / 0.07) 0%, oklch(1 0 0 / 0.015) 55%, oklch(1 0 0 / 0.04) 100%);
@@ -157,9 +172,9 @@
 @utility app-backdrop {
   background-color: var(--background);
   background-image:
-    radial-gradient(60rem 40rem at 0% 0%, oklch(0.45 0.16 280 / 0.28), transparent 60%),
-    radial-gradient(50rem 36rem at 100% 15%, oklch(0.5 0.12 200 / 0.18), transparent 60%),
-    radial-gradient(46rem 34rem at 40% 100%, oklch(0.5 0.14 330 / 0.14), transparent 60%);
+    radial-gradient(60rem 40rem at 0% 0%, oklch(0.5 0.12 160 / 0.26), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 15%, oklch(0.5 0.09 190 / 0.16), transparent 60%),
+    radial-gradient(46rem 34rem at 40% 100%, oklch(0.5 0.1 170 / 0.12), transparent 60%);
   background-attachment: fixed;
 }
 
@@ -169,6 +184,16 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
+  }
+  /* Celular: calendário e listas nativas também escuros. */
+  @media (max-width: 767px) {
+    html {
+      color-scheme: dark;
+    }
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--primary);
   }
   body {
     @apply bg-background text-foreground;

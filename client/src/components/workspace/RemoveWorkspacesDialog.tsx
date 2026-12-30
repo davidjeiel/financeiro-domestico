@@ -85,7 +85,7 @@ export function RemoveWorkspacesDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Trash2 className="w-5 h-5 text-red-500" />
+            <Trash2 className="w-5 h-5 text-red-400" />
             {title}
           </DialogTitle>
           <DialogDescription>Confira o que acontece com cada uma antes de confirmar.</DialogDescription>
@@ -95,7 +95,7 @@ export function RemoveWorkspacesDialog({
           {owned.length > 0 && (
             <div className="space-y-2">
               <p className="font-medium flex items-center gap-1.5">
-                <Trash2 className="w-4 h-4 text-red-500" /> Criadas por você — serão excluídas
+                <Trash2 className="w-4 h-4 text-red-400" /> Criadas por você — serão excluídas
               </p>
               <ul className="space-y-1">
                 {owned.map(w => (
@@ -115,7 +115,7 @@ export function RemoveWorkspacesDialog({
           {others.length > 0 && (
             <div className="space-y-2">
               <p className="font-medium flex items-center gap-1.5">
-                <LogOut className="w-4 h-4 text-amber-500" /> De outras pessoas — você sai
+                <LogOut className="w-4 h-4 text-amber-400" /> De outras pessoas — você sai
               </p>
               <ul className="space-y-1">
                 {others.map(w => (
@@ -148,7 +148,7 @@ export function RemoveWorkspacesDialog({
                 onChange={e => setConfirmed(e.target.checked)}
               />
               <span className="flex items-start gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
                 Entendo que {owned.length === 1 ? "a área será excluída" : "as áreas serão excluídas"} para todos
                 os participantes.
               </span>

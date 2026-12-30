@@ -54,7 +54,7 @@ export default function BulkDeleteModal({
         <DialogContent className="bg-card border-border text-card-foreground max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-red-600" />
+              <AlertTriangle className="w-5 h-5 text-red-400" />
               Deletar {selectedIds.length} transação(ões)?
             </DialogTitle>
           </DialogHeader>
@@ -65,7 +65,7 @@ export default function BulkDeleteModal({
             </p>
 
             <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
-              <p className="text-sm text-red-600 font-medium">
+              <p className="text-sm text-red-400 font-medium">
                 ⚠️ Esta ação é irreversível. Certifique-se antes de prosseguir.
               </p>
             </div>
@@ -99,7 +99,7 @@ export default function BulkDeleteModal({
             </p>
 
             <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
-              <p className="text-sm text-red-600 font-medium">
+              <p className="text-sm text-red-400 font-medium">
                 {selectedIds.length} transação(ões) serão deletadas permanentemente.
               </p>
             </div>

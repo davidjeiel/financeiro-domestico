@@ -276,7 +276,7 @@ export function WorkspacesPage() {
                   {w.kind === "shared" && (
                     <button
                       type="button"
-                      className="p-2 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-500"
+                      className="p-2 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-400"
                       title={w.ownedByMe ? "Excluir esta área" : "Sair desta área"}
                       aria-label={w.ownedByMe ? `Excluir ${w.name}` : `Sair de ${w.name}`}
                       onClick={() => setRemoving([w])}

@@ -88,11 +88,11 @@ export function InvoicePaymentDialog({
               </div>
               <div className="rounded-md bg-green-500/10 p-2">
                 <p className="text-xs text-muted-foreground">Pago</p>
-                <p className="font-semibold text-green-600">{formatCurrency(invoice.paid)}</p>
+                <p className="font-semibold text-emerald-400">{formatCurrency(invoice.paid)}</p>
               </div>
               <div className="rounded-md bg-red-500/10 p-2">
                 <p className="text-xs text-muted-foreground">Em aberto</p>
-                <p className="font-semibold text-red-600">{formatCurrency(remaining)}</p>
+                <p className="font-semibold text-red-400">{formatCurrency(remaining)}</p>
               </div>
             </div>
 
@@ -108,7 +108,7 @@ export function InvoicePaymentDialog({
                 onChange={e => setAmount(e.target.value)}
               />
               {!typedValid && amount !== "" && (
-                <p className="text-xs text-red-600">
+                <p className="text-xs text-red-400">
                   Informe um valor entre R$ 0,01 e {formatCurrency(remaining)}.
                 </p>
               )}

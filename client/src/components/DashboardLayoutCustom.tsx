@@ -6,6 +6,10 @@ import { Link, useLocation } from "wouter";
 import { JointViewToggle } from "@/components/workspace/JointViewToggle";
 import { WorkspaceSwitcher } from "@/components/workspace/WorkspaceSwitcher";
 import { trpc } from "@/lib/trpc";
+import { MobileBottomNav } from "@/components/mobile/MobileBottomNav";
+import { useIsMobile } from "@/hooks/useMobile";
+import { visitActiveAreaOnly } from "@/hooks/useJointView";
+import { buildTransactionsUrl } from "@/lib/transactionFilters";
 
 interface DashboardLayoutCustomProps {
   children: React.ReactNode;
@@ -15,6 +19,13 @@ interface DashboardLayoutCustomProps {
    * "3 áreas" em Todas as áreas). `null` esconde.
    */
   workspaceLabel?: string | null;
+  /**
+   * Celular: título e botões próprios do topo. Com eles, o conteúdo ocupa a
+   * tela de ponta a ponta sobre o fundo escuro (a página cuida das margens).
+   */
+  mobileHeader?: { title: React.ReactNode; actions?: React.ReactNode };
+  /** Botão "+" da barra inferior; sem ela, abre o formulário em Lançamentos. */
+  onAdd?: () => void;
 }
 
 const APP_NAME = "Financeiro";
@@ -73,6 +84,8 @@ export default function DashboardLayoutCustom({
   children,
   title = "Controle Financeiro",
   workspaceLabel,
+  mobileHeader,
+  onAdd,
 }: DashboardLayoutCustomProps) {
   const { user, logout, login, error, isAuthenticated, loading } = useAuth();
   // Área de trabalho exibida: vai no título da página e na aba do navegador.
@@ -86,6 +99,8 @@ export default function DashboardLayoutCustom({
     document.title = [title, areaName, APP_NAME].filter(Boolean).join(" · ");
   }, [title, areaName]);
   const isDesktop = useIsDesktop();
+  const isMobile = useIsMobile();
+  const fullBleed = isMobile && !!mobileHeader;
   // No desktop o menu fica fixo e pode ser recolhido; no celular/tablet abre por cima.
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -120,6 +135,14 @@ export default function DashboardLayoutCustom({
   }
 
   const expanded = !isDesktop || sidebarOpen;
+  const areaHint =
+    workspaceLabel === undefined ? `Área de trabalho: ${areaName} — gerenciar áreas` : areaName ?? undefined;
+  const addTransaction =
+    onAdd ??
+    (() => {
+      navigate(buildTransactionsUrl({ nova: true }));
+      visitActiveAreaOnly();
+    });
 
   return (
     <div className="app-backdrop flex h-dvh overflow-hidden">
@@ -137,7 +160,7 @@ export default function DashboardLayoutCustom({
       {/* Sidebar */}
       <aside
         aria-label="Menu principal"
-        className={`flex flex-col border-r border-white/[0.07] bg-[oklch(0.14_0.012_280/0.72)] backdrop-blur-2xl transition-[width,transform] duration-300 ${
+        className={`flex flex-col border-r border-white/[0.07] bg-[oklch(0.18_0.012_220/0.72)] backdrop-blur-2xl transition-[width,transform] duration-300 ${
           isDesktop
             ? `relative ${sidebarOpen ? "w-64" : "w-20"}`
             : `fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] shadow-2xl ${
@@ -206,10 +229,32 @@ export default function DashboardLayoutCustom({
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
+      <main className={`flex-1 min-w-0 overflow-y-auto overflow-x-hidden ${fullBleed ? "flex flex-col bg-m-top" : ""}`}>
+        {/* Topo do celular nas telas com cabeçalho próprio */}
+        {fullBleed && (
+          <header className="sticky top-0 z-30 flex shrink-0 items-center gap-1 bg-m-top py-2 pl-5 pr-2">
+            <div className="min-w-0 flex-1">
+              <h1 className="flex font-[Inter,sans-serif] text-xl font-medium tracking-normal text-foreground">
+                {mobileHeader!.title}
+              </h1>
+              {areaName && (
+                <Link
+                  href="/workspaces"
+                  title={areaHint}
+                  className="flex min-w-0 items-center gap-1 py-0.5 text-xs text-m-muted"
+                >
+                  <AreaIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{areaName}</span>
+                </Link>
+              )}
+            </div>
+            <div className="flex shrink-0">{mobileHeader!.actions}</div>
+          </header>
+        )}
+
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-white/[0.07] bg-[oklch(0.13_0.012_280/0.6)] backdrop-blur-2xl px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
-          {!isDesktop && (
+        {!fullBleed && <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-white/[0.07] bg-[oklch(0.17_0.012_210/0.6)] backdrop-blur-2xl px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
+          {!isDesktop && !isMobile && (
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -226,11 +271,7 @@ export default function DashboardLayoutCustom({
               <Link
                 href="/workspaces"
                 className="inline-flex max-w-[45vw] sm:max-w-xs shrink-0 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs sm:text-sm font-medium text-primary hover:bg-primary/20 transition-colors"
-                title={
-                  workspaceLabel === undefined
-                    ? `Área de trabalho: ${areaName} — gerenciar áreas`
-                    : areaName
-                }
+                title={areaHint}
               >
                 <AreaIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">
@@ -240,14 +281,24 @@ export default function DashboardLayoutCustom({
               </Link>
             )}
           </h1>
-        </header>
+        </header>}
 
         {/* Content */}
-        <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {(location === "/dashboard" || location === "/lancamentos") && <JointViewToggle />}
+        <div
+          className={
+            fullBleed
+              ? "flex flex-[1_0_auto] flex-col"
+              : `mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8 ${isMobile ? "pb-28" : "pb-[max(1rem,env(safe-area-inset-bottom))]"}`
+          }
+        >
+          {!fullBleed && (location === "/dashboard" || location === "/lancamentos") && <JointViewToggle />}
           {children}
         </div>
       </main>
+
+      {isMobile && (
+        <MobileBottomNav onAdd={addTransaction} onMore={() => setDrawerOpen(true)} moreOpen={drawerOpen} />
+      )}
     </div>
   );
 }

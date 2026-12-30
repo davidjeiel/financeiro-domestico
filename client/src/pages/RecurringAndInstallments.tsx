@@ -233,7 +233,7 @@ export default function RecurringAndInstallments() {
                     className="input-elegant"
                   />
                   {recurringForm.formState.errors.endDate && (
-                    <p className="text-red-600 text-sm mt-1">
+                    <p className="text-red-400 text-sm mt-1">
                       {recurringForm.formState.errors.endDate.message}
                     </p>
                   )}
@@ -289,7 +289,7 @@ export default function RecurringAndInstallments() {
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <p className="font-medium text-foreground">{r.description}</p>
                         <span className={`text-xs font-semibold px-2 py-1 rounded ${
-                          r.type === "income" ? "bg-green-500/20 text-green-600" : "bg-red-500/20 text-red-600"
+                          r.type === "income" ? "bg-green-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"
                         }`}>
                           {r.type === "income" ? "Receita" : r.type === "credit_card" ? "Cartão" : "Despesa"}
                         </span>
@@ -298,7 +298,7 @@ export default function RecurringAndInstallments() {
                         )}
                         {r.ended && <span className="text-xs px-2 py-1 rounded bg-muted text-muted-foreground">encerrada</span>}
                         {r.pendingConfirmation > 0 && (
-                          <span className="text-xs px-2 py-1 rounded bg-amber-500/10 text-amber-600">
+                          <span className="text-xs px-2 py-1 rounded bg-amber-500/10 text-amber-400">
                             {r.pendingConfirmation} com valor estimado
                           </span>
                         )}
@@ -337,7 +337,7 @@ export default function RecurringAndInstallments() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="text-red-600"
+                          className="text-red-400"
                           onClick={() => handleEnd(r.groupKey, r.description)}
                           disabled={endRecurrence.isPending}
                         >

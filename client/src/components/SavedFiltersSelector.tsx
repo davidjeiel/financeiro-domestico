@@ -120,7 +120,7 @@ export default function SavedFiltersSelector({ currentDates, currentCriteria, on
           variant="ghost"
           size="sm"
           onClick={() => handleDeleteFilter(Number(shownFilterId))}
-          className="text-red-500 hover:text-red-600"
+          className="text-red-400 hover:text-red-400"
           title="Excluir este filtro salvo"
         >
           <Trash2 className="w-4 h-4" />

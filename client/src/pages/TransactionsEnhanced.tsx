@@ -76,6 +76,7 @@ import {
   parseTransactionsSearch,
   toColumnFilters,
   transactionPaidAmount,
+  type TxType,
 } from "@/lib/transactionFilters";
 import {
   competencyRangeLabel,
@@ -89,6 +90,11 @@ import {
   type YearMonth,
 } from "@/lib/transactionView";
 import { useToday } from "@/hooks/useToday";
+import { useIsMobile } from "@/hooks/useMobile";
+import { HeaderActions, MobileMonthNav, MobilePanel, MobileSearch, TypeTitle } from "@/components/mobile/MobileHeaderControls";
+import { MobileSummary } from "@/components/mobile/MobileSummary";
+import { MobileTransactionList, type MobileRow, type MobileTx } from "@/components/mobile/MobileTransactionList";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 const transactionSchema = z.object({
   type: z.enum(["income", "expense", "credit_card"]),
@@ -149,6 +155,8 @@ function incomeLabel(t: { description?: string | null; category?: string; transa
 }
 
 export default function TransactionsEnhanced() {
+  const isMobile = useIsMobile();
+  const [searching, setSearching] = useState(false);
   const { data: currentCompetency } = trpc.competency.current.useQuery();
 
   // Visão escolhida pelo usuário; a última escolha fica salva no navegador.
@@ -716,8 +724,8 @@ export default function TransactionsEnhanced() {
 
   if (isLoading) {
     return (
-      <DashboardLayoutCustom>
-        <div className="space-y-4">
+      <DashboardLayoutCustom title="Movimentações" mobileHeader={{ title: "Movimentações" }} onAdd={() => setOpen(true)}>
+        <div className="space-y-4 max-md:p-5">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>
@@ -930,7 +938,8 @@ export default function TransactionsEnhanced() {
     );
   };
 
-  const renderInvoiceRow = (group: InvoiceGroup) => {
+  /** Valores e situação da fatura de um grupo de compras. */
+  const invoiceInfo = (group: InvoiceGroup) => {
     const invoice = invoicesByKey.get(group.key);
     const card = creditCards?.find(c => c.id === group.creditCardId);
     const cardName = card?.name ?? "Cartão";
@@ -938,11 +947,25 @@ export default function TransactionsEnhanced() {
     const total = invoice ? Number(invoice.totalAmount) : shown;
     const paid = Number(invoice?.paidAmount ?? 0);
     const open = Math.max(total - paid, 0);
-    const expanded = expandedInvoices.has(group.key);
     const dueDate = invoice ? new Date(invoice.dueDate) : null;
     const status = paid <= 0 ? "open" : open < 0.005 ? "paid" : "partial";
     const payStatus =
-      status === "paid" ? "paid" : status === "partial" ? "partial" : paymentStatusOf(false, dueDate);
+      status === "paid" ? ("paid" as const) : status === "partial" ? ("partial" as const) : paymentStatusOf(false, dueDate);
+    const pay = () =>
+      setPayingInvoice({
+        creditCardId: group.creditCardId,
+        competencyId: group.competencyId,
+        cardName,
+        dueDate,
+        total,
+        paid,
+      });
+    return { card, cardName, shown, total, paid, open, dueDate, status, payStatus, pay };
+  };
+
+  const renderInvoiceRow = (group: InvoiceGroup) => {
+    const { card, cardName, shown, total, paid, open, dueDate, status, payStatus, pay } = invoiceInfo(group);
+    const expanded = expandedInvoices.has(group.key);
     return (
       <SortableTr
         key={`invoice-row-${group.key}`}
@@ -984,10 +1007,10 @@ export default function TransactionsEnhanced() {
         </td>
         <td className="py-3 px-4 text-muted-foreground">—</td>
         <td className="py-3 px-4">
-          <span className="px-3 py-1 rounded-full text-sm font-medium bg-blue-500/10 text-blue-600">Fatura</span>
+          <span className="px-3 py-1 rounded-full text-sm font-medium bg-blue-500/10 text-blue-400">Fatura</span>
         </td>
         {showResponsibleColumn && <td className="py-3 px-4" />}
-        <td className="py-3 px-4 text-right font-semibold text-red-600 whitespace-nowrap">
+        <td className="py-3 px-4 text-right font-semibold text-red-400 whitespace-nowrap">
           -{formatCurrency(shown)}
           {Math.abs(shown - total) >= 0.005 && (
             <span className="block text-xs font-normal text-muted-foreground" title="Os filtros escondem parte das compras">
@@ -1017,16 +1040,7 @@ export default function TransactionsEnhanced() {
               size="sm"
               variant="outline"
               className="h-7 px-2 text-xs"
-              onClick={() =>
-                setPayingInvoice({
-                  creditCardId: group.creditCardId,
-                  competencyId: group.competencyId,
-                  cardName,
-                  dueDate,
-                  total,
-                  paid,
-                })
-              }
+              onClick={pay}
             >
               Pagar
             </Button>
@@ -1103,10 +1117,10 @@ export default function TransactionsEnhanced() {
                       <td className="py-3 px-4">
                         <span className={`px-3 py-1 rounded-full text-sm font-medium ${
                           transaction.type === "income"
-                            ? "bg-green-500/10 text-green-600"
+                            ? "bg-green-500/10 text-emerald-400"
                             : transaction.type === "expense"
-                            ? "bg-red-500/10 text-red-600"
-                            : "bg-blue-500/10 text-blue-600"
+                            ? "bg-red-500/10 text-red-400"
+                            : "bg-blue-500/10 text-blue-400"
                         }`}>
                           {transaction.type === "income" ? "Receita" : transaction.type === "expense" ? "Despesa" : "Cartão"}
                         </span>
@@ -1120,13 +1134,13 @@ export default function TransactionsEnhanced() {
                       )}
                       <td className={`py-3 px-4 text-right font-semibold ${
                         transaction.type === "income"
-                          ? "text-green-600"
-                          : "text-red-600"
+                          ? "text-emerald-400"
+                          : "text-red-400"
                       }`}>
                         {transaction.isEstimated ? (
                           <span className="italic opacity-80" title="Valor estimado pela recorrência — confirme o valor real">
                             ≈ {transaction.type === "income" ? "+" : "-"}{formatCurrency(transaction.amount)}
-                            <span className="block text-[10px] font-medium not-italic uppercase tracking-wide text-amber-600">
+                            <span className="block text-[10px] font-medium not-italic uppercase tracking-wide text-amber-400">
                               estimado
                             </span>
                           </span>
@@ -1174,7 +1188,7 @@ export default function TransactionsEnhanced() {
                               variant="ghost"
                               onClick={() => confirmAmountMutation.mutate({ id: transaction.id })}
                               disabled={confirmAmountMutation.isPending}
-                              className="text-green-600 hover:text-green-700 hover:bg-green-500/10 p-1 h-auto"
+                              className="text-emerald-400 hover:text-emerald-400 hover:bg-green-500/10 p-1 h-auto"
                               title="Confirmar o valor estimado (para outro valor, abra a edição)"
                               aria-label="Confirmar valor"
                             >
@@ -1188,7 +1202,7 @@ export default function TransactionsEnhanced() {
                               setDeletingTransactionId(transaction.id);
                               setShowDeleteIndividual(true);
                             }}
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50 p-1 h-auto"
+                            className="text-red-400 hover:text-red-400 hover:bg-red-500/10 p-1 h-auto"
                             title="Deletar transação"
                           >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1323,6 +1337,11 @@ export default function TransactionsEnhanced() {
     });
   }
 
+  // No celular o tipo já aparece no título e a descrição, no campo de busca.
+  const shownChips = isMobile
+    ? activeFilterChips.filter(c => c.key !== "type" && !(searching && c.key === "col-description"))
+    : activeFilterChips;
+
   // ── Exportação: o que está na tela (linhas, ordem, período, filtros e totais) ──
   const periodName = activeCompetency?.name ?? "";
   const competencyRange = competencyRangeLabel(activeCompetency);
@@ -1418,8 +1437,246 @@ export default function TransactionsEnhanced() {
     countCriteria(advancedFilters) > 0 ||
     Object.keys(columnFilters).length > 0;
 
+  // ── Blocos usados no desktop e no celular ──
+  const notices = (
+    <>
+        {/* Compras antigas na fatura errada (correção com prévia) */}
+        <MisplacedPurchasesBanner />
+
+        {/* Filtros ativos (inclusive os vindos do dashboard) */}
+        {shownChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Filtrando por:</span>
+            {shownChips.map(chip => (
+              <span
+                key={chip.key}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-3 py-1"
+              >
+                {chip.label}
+                <button
+                  type="button"
+                  className="ml-1 rounded-full hover:bg-primary/20 px-1"
+                  aria-label={`Remover filtro ${chip.label}`}
+                  onClick={() => chip.onRemove ? chip.onRemove() : chip.keys.forEach(k => handleColumnFilter(k, undefined))}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => {
+                setColumnFilters({});
+                setFilterPriority([]);
+                handleAdvancedFiltersChange({});
+                setFilterStartDate("");
+                setFilterEndDate("");
+              }}
+            >
+              Limpar filtros
+            </button>
+          </div>
+        )}
+
+        {incomeFilterId !== null && (
+          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+            {paidByLoading && !paidBy ? (
+              <span className="text-muted-foreground">Carregando as despesas pagas com a receita…</span>
+            ) : paidBy ? (
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+                <span>
+                  Despesas pagas com <strong>{incomeLabel(paidBy.income)}</strong>, de qualquer período
+                  ({paidBy.expenses.length} {paidBy.expenses.length === 1 ? "despesa" : "despesas"}).
+                </span>
+                <span className="tabular-nums">
+                  Receita {formatCurrency(paidBy.income.amount)} · Comprometido {formatCurrency(paidBy.committed)} ·{" "}
+                  <span className={Number(paidBy.remaining) < 0 ? "text-red-400" : "text-emerald-400"}>
+                    Sobra {formatCurrency(paidBy.remaining)}
+                  </span>
+                </span>
+              </div>
+            ) : (
+              <span className="text-muted-foreground">A receita escolhida não existe mais nesta área.</span>
+            )}
+          </div>
+        )}
+    </>
+  );
+  const filtersPanel = (
+    <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">Data Inicial</label>
+                  <input
+                    type="date"
+                    value={filterStartDate}
+                    onChange={(e) => setFilterStartDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-background border border-border rounded-lg text-foreground"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">Data Final</label>
+                  <input
+                    type="date"
+                    value={filterEndDate}
+                    onChange={(e) => setFilterEndDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-background border border-border rounded-lg text-foreground"
+                  />
+                </div>
+                <div className="flex items-end gap-2">
+                  <Button
+                    onClick={() => {
+                      setFilterStartDate("");
+                      setFilterEndDate("");
+                      handleAdvancedFiltersChange({});
+                      setColumnFilters({});
+                      setFilterPriority([]);
+                    }}
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    Limpar Filtros
+                  </Button>
+                  <FilterPriorityManager
+                    filters={columnFilters}
+                    priority={filterPriority}
+                    onPriorityChange={handleFilterPriorityChange}
+                    onFilterRemove={(columnId) => handleColumnFilter(columnId, undefined)}
+                  />
+                </div>
+              </div>
+
+              <AdvancedFilters
+                embedded
+                filters={advancedFilters}
+                onFiltersChange={handleAdvancedFiltersChange}
+                creditCards={creditCards}
+                categoryOptions={filterCategoryOptions}
+                onClearFilters={() => handleAdvancedFiltersChange({})}
+              />
+
+              <div className="flex items-center justify-between pt-2 border-t border-border">
+                <span className="text-sm font-medium text-muted-foreground">Filtros Salvos:</span>
+                <SavedFiltersSelector
+                  currentDates={{ startDate: filterStartDate, endDate: filterEndDate }}
+                  currentCriteria={advancedFilters}
+                  onApply={applySavedFilter}
+                  cardName={cardNameOf}
+                />
+              </div>
+    </>
+  );
+  const responsiblePills = totalsByResponsible.map(entry => {
+                  const person = entry.id ? peopleById.get(entry.id) : null;
+                  const active = columnFilters.responsibleUserId === (entry.id ? String(entry.id) : 'none');
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => handleColumnFilter('responsibleUserId', active ? undefined : entry.id ? String(entry.id) : 'none')}
+                      className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs transition-colors ${
+                        active ? 'border-primary bg-primary/10' : 'border-border max-md:border-white/20 hover:bg-muted'
+                      }`}
+                      title="Filtrar por responsável"
+                    >
+                      <PersonBadge person={person} fallback="Sem responsável" className="font-medium" />
+                      {entry.pay > 0 && (
+                        <span className="text-red-400 max-md:text-m-out">
+                          paga {formatCurrency(entry.pay)}
+                          <span className="text-muted-foreground max-md:text-m-muted"> (pago {formatCurrency(entry.paid)})</span>
+                        </span>
+                      )}
+                      {entry.receive > 0 && <span className="text-emerald-400 max-md:text-m-in">recebe {formatCurrency(entry.receive)}</span>}
+                    </button>
+                  );
+                });
+
+  // ── Celular ──
+  // Trocar o tipo pelo título tira os filtros que só valem para cartão.
+  const changeType = (type: TxType | "all") => {
+    ["creditCardId", "invoiceStatus"].forEach(k => handleColumnFilter(k, undefined));
+    handleColumnFilter("type", type === "all" ? undefined : type);
+  };
+  const toggleSearch = () => {
+    if (searching) handleColumnFilter("description", undefined);
+    setSearching(!searching);
+  };
+  const toMobileTx = (t: Transaction): MobileTx => ({
+    key: String(t.id),
+    date: t.transactionDate,
+    description: t.description,
+    category: t.category,
+    type: t.type,
+    amount: parseFloat(t.amount) || 0,
+    status: statusOfTransaction(t),
+    recurring: !!t.recurrence,
+    estimated: !!t.isEstimated,
+    installment: (t.installments ?? 1) > 1 ? `${t.currentInstallment}/${t.installments}` : undefined,
+    // Só quando é outra pessoa: o próprio nome em todas as linhas não informa nada.
+    responsible:
+      showResponsible && t.responsibleUserId != null && t.responsibleUserId !== me?.id
+        ? peopleById.get(t.responsibleUserId)?.name
+        : null,
+    onOpen: () => {
+      setEditingTransactionId(t.id);
+      setShowEditIndividual(true);
+    },
+    onToggleStatus:
+      t.type === "credit_card" ? undefined : () => markAsPaidMutation.mutate({ id: t.id, isPaid: t.isPaid !== 1 }),
+    statusLoading: markAsPaidMutation.isPending && markAsPaidMutation.variables?.id === t.id,
+    selected: selectedTransactionIds.includes(t.id),
+    onSelect: () =>
+      setSelectedTransactionIds(ids => (ids.includes(t.id) ? ids.filter(id => id !== t.id) : [...ids, t.id])),
+  });
+  const mobileRows: MobileRow[] = !isMobile
+    ? []
+    : displayRows.map(row => {
+        if (row.kind === "tx") return { kind: "tx", tx: toMobileTx(row.transaction) };
+        const { card, cardName, shown, open, dueDate, status, payStatus, pay } = invoiceInfo(row);
+        return {
+          kind: "invoice",
+          invoice: {
+            key: row.key,
+            date: dueDate ?? row.items[0].transactionDate,
+            cardName,
+            color: card?.color,
+            amount: shown,
+            status: payStatus,
+            remaining: status === "partial" ? open : undefined,
+            items: row.items.map(toMobileTx),
+            onPay: status === "paid" ? undefined : pay,
+          },
+        };
+      });
+
   return (
-    <DashboardLayoutCustom title="Movimentações">
+    <DashboardLayoutCustom
+      title="Movimentações"
+      onAdd={() => setOpen(true)}
+      mobileHeader={{
+        title: <TypeTitle allLabel="Movimentações" value={(columnFilters.type as TxType) ?? "all"} onChange={changeType} />,
+        actions: (
+          <HeaderActions
+            searching={searching}
+            onToggleSearch={toggleSearch}
+            onOpenFilters={() => setShowFilters(true)}
+            filtersActive={hasActiveFilters}
+            viewMode={viewMode}
+            onViewModeChange={changeViewMode}
+            jointToggle
+            exportCount={transactions?.length ? filteredTransactions.length : 0}
+            exportScope={[exportPeriod, ...exportFilters].join(" · ")}
+            exportDisabled={!allInvoices}
+            getExportData={getExportData}
+            allSelected={selectedTransactionIds.length > 0}
+            onToggleSelectAll={() =>
+              setSelectedTransactionIds(ids => (ids.length ? [] : filteredTransactions.map(t => t.id)))
+            }
+          />
+        ),
+      }}
+    >
       <LoadingOverlay
         isVisible={createMutation.isPending}
         message="Salvando movimentação"
@@ -1427,9 +1684,75 @@ export default function TransactionsEnhanced() {
         status="loading"
       />
 
-      <div className="space-y-4 pb-24">
+      <div className={isMobile ? "flex flex-[1_0_auto] flex-col" : "space-y-4 pb-24"}>
+        {isMobile && (
+          <>
+            {searching && (
+              <MobileSearch
+                value={columnFilters.description ?? ""}
+                onChange={value => handleColumnFilter("description", value)}
+              />
+            )}
+            <MobileMonthNav
+              year={navYear}
+              month={navMonth}
+              title={hasCustomRange ? dateRangeLabel : null}
+              subtitle={
+                hasCustomRange
+                  ? "datas escolhidas"
+                  : viewMode === "competency"
+                    ? competencyRangeLabel(activeCompetency)
+                    : null
+              }
+              onPrev={goPrev}
+              onNext={goNext}
+              onCurrent={isCurrentPeriod && !hasCustomRange ? undefined : goCurrent}
+            />
+            <MobilePanel>
+              <MobileSummary
+                totals={totals}
+                periodLabel={hasActiveFilters ? "Balanço filtrado" : "Balanço mensal"}
+                estimated={estimatedTotals.income + estimatedTotals.expense + estimatedTotals.creditCard}
+              >
+                {incomeCommitted > 0 && (
+                  <p className="text-xs text-m-muted">
+                    Receitas livres (sem despesa vinculada): {formatCurrency(totals.income - incomeCommitted)}
+                  </p>
+                )}
+                {showResponsible && totalsByResponsible.length > 0 && (
+                  <div className="flex flex-wrap gap-2">{responsiblePills}</div>
+                )}
+              </MobileSummary>
+              <div className="space-y-3 pt-4 empty:hidden">{notices}</div>
+              {mobileRows.length > 0 ? (
+                <MobileTransactionList rows={mobileRows} categories={allTypologies} initiallyOpen={expandedInvoices} />
+              ) : (
+                <p className="py-12 text-center text-m-muted">
+                  {hasActiveFilters
+                    ? "Nenhuma movimentação com estes filtros."
+                    : "Nenhuma movimentação neste período. Toque em + para lançar a primeira."}
+                </p>
+              )}
+            </MobilePanel>
+            <Sheet open={showFilters} onOpenChange={setShowFilters}>
+              <SheetContent side="bottom" onOpenAutoFocus={e => e.preventDefault()} className="max-h-[88dvh] gap-0 overflow-y-auto rounded-t-3xl">
+                <SheetHeader className="shrink-0">
+                  <SheetTitle className="font-[Inter,sans-serif] tracking-normal">Filtros</SheetTitle>
+                  <SheetDescription className="sr-only">Escolha quais lançamentos aparecem na lista</SheetDescription>
+                </SheetHeader>
+                <div className="shrink-0 space-y-4 px-4 [&_[data-slot=select-trigger]]:h-11! [&_[data-slot=select-trigger]]:w-full">{filtersPanel}</div>
+                <div className="sticky bottom-0 bg-card p-4">
+                  <Button className="h-11 w-full" onClick={() => setShowFilters(false)}>
+                    Ver {filteredTransactions.length} {filteredTransactions.length === 1 ? "lançamento" : "lançamentos"}
+                  </Button>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </>
+        )}
+
         {/* Toolbar: period navigation + new transaction */}
-        <div className="flex items-center justify-between gap-4">
+        <div className="hidden md:flex items-center justify-between gap-4">
           {/* Period navigation */}
           <div className="flex flex-wrap items-center gap-2">
             <div
@@ -1536,7 +1859,7 @@ export default function TransactionsEnhanced() {
                       <option value="expense">Despesa</option>
                       <option value="credit_card">Cartão de Crédito</option>
                     </select>
-                    {errors.type && <p className="text-red-600 text-sm mt-1">{errors.type.message}</p>}
+                    {errors.type && <p className="text-red-400 text-sm mt-1">{errors.type.message}</p>}
                   </div>
 
                   <div>
@@ -1551,7 +1874,7 @@ export default function TransactionsEnhanced() {
                       <option value="recurring">Fixa/Recorrente</option>
                       <option value="installment">Parcelada</option>
                     </select>
-                    {errors.transactionType && <p className="text-red-600 text-sm mt-1">{errors.transactionType.message}</p>}
+                    {errors.transactionType && <p className="text-red-400 text-sm mt-1">{errors.transactionType.message}</p>}
                   </div>
                 </div>
 
@@ -1560,7 +1883,7 @@ export default function TransactionsEnhanced() {
                 {/* Amount */}
                   <div>
                     <label className="form-label">
-                      {watchTransactionType === "installment" ? "Valor total da compra" : "Valor"} <span className="text-red-600">*</span>
+                      {watchTransactionType === "installment" ? "Valor total da compra" : "Valor"} <span className="text-red-400">*</span>
                     </label>
                     <div className="relative">
                       <input
@@ -1578,19 +1901,19 @@ export default function TransactionsEnhanced() {
                         }
                       />
                     </div>
-                    {errors.amount && <p className="text-red-600 text-sm mt-1">{errors.amount.message}</p>}
+                    {errors.amount && <p className="text-red-400 text-sm mt-1">{errors.amount.message}</p>}
                   </div>
                 {/* Date */}
                   <div>
                     <label className="form-label">
-                      {watchTransactionType === "installment" ? "Data da compra (1ª parcela)" : "Data"} <span className="text-red-600">*</span>
+                      {watchTransactionType === "installment" ? "Data da compra (1ª parcela)" : "Data"} <span className="text-red-400">*</span>
                     </label>
                     <input
                       {...register("transactionDate")}
                       type="date"
                       className="input-elegant w-full"
                     />
-                    {errors.transactionDate && <p className="text-red-600 text-sm mt-1">{errors.transactionDate.message}</p>}
+                    {errors.transactionDate && <p className="text-red-400 text-sm mt-1">{errors.transactionDate.message}</p>}
                   </div>
                 </div>
 
@@ -1598,7 +1921,7 @@ export default function TransactionsEnhanced() {
                 {watchType === "credit_card" && (
                   <div>
                     <label className="form-label">
-                      Cartão de Crédito <span className="text-red-600">*</span>
+                      Cartão de Crédito <span className="text-red-400">*</span>
                     </label>
                     {creditCards && creditCards.length > 0 ? (
                       <select
@@ -1613,11 +1936,11 @@ export default function TransactionsEnhanced() {
                         ))}
                       </select>
                     ) : (
-                      <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-sm text-yellow-600">
+                      <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-sm text-yellow-400">
                         Nenhum cartão cadastrado. Crie um cartão primeiro em "Cartões".
                       </div>
                     )}
-                    {errors.creditCardId && <p className="text-red-600 text-sm mt-1">{errors.creditCardId.message}</p>}
+                    {errors.creditCardId && <p className="text-red-400 text-sm mt-1">{errors.creditCardId.message}</p>}
                   </div>
                 )}
 
@@ -1672,7 +1995,7 @@ export default function TransactionsEnhanced() {
                       return result;
                     })()}
                   </select>
-                  {errors.category && <p className="text-red-600 text-sm mt-1">{errors.category.message}</p>}
+                  {errors.category && <p className="text-red-400 text-sm mt-1">{errors.category.message}</p>}
                 </div>
 
                 {/* Responsável pelo pagamento */}
@@ -1697,7 +2020,7 @@ export default function TransactionsEnhanced() {
                   <>
                     <div>
                       <label className="form-label">
-                        Frequência <span className="text-red-600">*</span>
+                        Frequência <span className="text-red-400">*</span>
                       </label>
                       <select
                         {...register("frequency")}
@@ -1711,7 +2034,7 @@ export default function TransactionsEnhanced() {
                           </option>
                         ))}
                       </select>
-                      {errors.frequency && <p className="text-red-600 text-sm mt-1">{errors.frequency.message}</p>}
+                      {errors.frequency && <p className="text-red-400 text-sm mt-1">{errors.frequency.message}</p>}
                     </div>
 
                     <div>
@@ -1727,7 +2050,7 @@ export default function TransactionsEnhanced() {
                       <p className="text-xs text-muted-foreground mt-1">
                         Em branco, repete sem fim. Os lançamentos são gerados com 1 ano (12 meses) de antecedência.
                       </p>
-                      {errors.endDate && <p className="text-red-600 text-sm mt-1">{errors.endDate.message}</p>}
+                      {errors.endDate && <p className="text-red-400 text-sm mt-1">{errors.endDate.message}</p>}
                     </div>
 
                     <label className="flex items-start gap-2 text-sm cursor-pointer">
@@ -1746,7 +2069,7 @@ export default function TransactionsEnhanced() {
                 {watchTransactionType === "installment" && (
                   <div>
                     <label className="form-label">
-                      Número de Parcelas <span className="text-red-600">*</span>
+                      Número de Parcelas <span className="text-red-400">*</span>
                     </label>
                     <input
                       {...register("installments")}
@@ -1756,7 +2079,7 @@ export default function TransactionsEnhanced() {
                       placeholder="Ex: 3"
                       className="input-elegant w-full"
                     />
-                    {errors.installments && <p className="text-red-600 text-sm mt-1">{errors.installments.message}</p>}
+                    {errors.installments && <p className="text-red-400 text-sm mt-1">{errors.installments.message}</p>}
                     {Number(watchInstallments) >= 2 && Number(watchAmount) > 0 && (
                       <p className="text-xs text-muted-foreground mt-1">
                         {watchInstallments}x de {formatCurrency(Math.floor((Number(watchAmount) * 100) / Number(watchInstallments)) / 100)}
@@ -1811,7 +2134,7 @@ export default function TransactionsEnhanced() {
                         <button
                           type="button"
                           onClick={() => setNewTransactionLinks(newTransactionLinks.filter((_, i) => i !== idx))}
-                          className="text-red-600 hover:text-red-700 text-sm font-medium"
+                          className="text-red-400 hover:text-red-400 text-sm font-medium"
                         >
                           Remover
                         </button>
@@ -1854,7 +2177,7 @@ export default function TransactionsEnhanced() {
                 </div>{/* fim do corpo rolável */}
 
                 {/* Footer fixo */}
-                <div className="shrink-0 px-6 py-4 border-t border-white/10 bg-black/20 flex gap-2">
+                <div className="shrink-0 px-6 py-4 max-md:px-4 max-md:[&>button]:px-2 border-t border-white/10 bg-black/20 flex gap-2">
                   <Button
                     type="button"
                     variant="outline"
@@ -1901,36 +2224,36 @@ export default function TransactionsEnhanced() {
         </div>
 
         {/* Totalizadores — sticky abaixo do header da página */}
-        {transactions && transactions.length > 0 && (
+        {!isMobile && transactions && transactions.length > 0 && (
           <div className="sticky top-0 z-10 -mx-8 px-8 pt-2 pb-3 bg-background/95 backdrop-blur-sm border-b border-border">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="p-3 bg-green-500/10 rounded-lg">
                 <p className="text-xs text-muted-foreground">Receitas</p>
-                <p className="text-base font-semibold text-green-600">+{formatCurrency(totals.income)}</p>
+                <p className="text-base font-semibold text-emerald-400">+{formatCurrency(totals.income)}</p>
                 <p className="text-xs text-muted-foreground">Pago: {formatCurrency(totals.incomePaid)}</p>
                 {estimatedTotals.income > 0 && (
-                  <p className="text-xs text-amber-600">inclui ≈ {formatCurrency(estimatedTotals.income)} estimado</p>
+                  <p className="text-xs text-amber-400">inclui ≈ {formatCurrency(estimatedTotals.income)} estimado</p>
                 )}
               </div>
               <div className="p-3 bg-red-500/10 rounded-lg">
                 <p className="text-xs text-muted-foreground">Despesas</p>
-                <p className="text-base font-semibold text-red-600">-{formatCurrency(totals.expense)}</p>
+                <p className="text-base font-semibold text-red-400">-{formatCurrency(totals.expense)}</p>
                 <p className="text-xs text-muted-foreground">Pago: {formatCurrency(totals.expensePaid)}</p>
                 {estimatedTotals.expense > 0 && (
-                  <p className="text-xs text-amber-600">inclui ≈ {formatCurrency(estimatedTotals.expense)} estimado</p>
+                  <p className="text-xs text-amber-400">inclui ≈ {formatCurrency(estimatedTotals.expense)} estimado</p>
                 )}
               </div>
               <div className="p-3 bg-blue-500/10 rounded-lg">
                 <p className="text-xs text-muted-foreground">Cartão</p>
-                <p className="text-base font-semibold text-blue-600">-{formatCurrency(totals.creditCard)}</p>
+                <p className="text-base font-semibold text-blue-400">-{formatCurrency(totals.creditCard)}</p>
                 <p className="text-xs text-muted-foreground">Pago: {formatCurrency(totals.creditCardPaid)}</p>
                 {estimatedTotals.creditCard > 0 && (
-                  <p className="text-xs text-amber-600">inclui ≈ {formatCurrency(estimatedTotals.creditCard)} estimado</p>
+                  <p className="text-xs text-amber-400">inclui ≈ {formatCurrency(estimatedTotals.creditCard)} estimado</p>
                 )}
               </div>
-              <div className="p-3 bg-purple-500/10 rounded-lg">
+              <div className="p-3 bg-primary/10 rounded-lg">
                 <p className="text-xs text-muted-foreground">Saldo</p>
-                <p className={`text-base font-semibold ${totals.income - totals.expense - totals.creditCard >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <p className={`text-base font-semibold ${totals.income - totals.expense - totals.creditCard >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                   {formatCurrency(totals.income - totals.expense - totals.creditCard)}
                 </p>
                 {incomeCommitted > 0 && (
@@ -1942,99 +2265,16 @@ export default function TransactionsEnhanced() {
             </div>
             {showResponsible && totalsByResponsible.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
-                {totalsByResponsible.map(entry => {
-                  const person = entry.id ? peopleById.get(entry.id) : null;
-                  const active = columnFilters.responsibleUserId === (entry.id ? String(entry.id) : 'none');
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => handleColumnFilter('responsibleUserId', active ? undefined : entry.id ? String(entry.id) : 'none')}
-                      className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs transition-colors ${
-                        active ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted'
-                      }`}
-                      title="Filtrar por responsável"
-                    >
-                      <PersonBadge person={person} fallback="Sem responsável" className="font-medium" />
-                      {entry.pay > 0 && (
-                        <span className="text-red-600">
-                          paga {formatCurrency(entry.pay)}
-                          <span className="text-muted-foreground"> (pago {formatCurrency(entry.paid)})</span>
-                        </span>
-                      )}
-                      {entry.receive > 0 && <span className="text-green-600">recebe {formatCurrency(entry.receive)}</span>}
-                    </button>
-                  );
-                })}
+                {responsiblePills}
               </div>
             )}
           </div>
         )}
 
-        {/* Compras antigas na fatura errada (correção com prévia) */}
-        <MisplacedPurchasesBanner />
-
-        {/* Filtros ativos (inclusive os vindos do dashboard) */}
-        {activeFilterChips.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Filtrando por:</span>
-            {activeFilterChips.map(chip => (
-              <span
-                key={chip.key}
-                className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-3 py-1"
-              >
-                {chip.label}
-                <button
-                  type="button"
-                  className="ml-1 rounded-full hover:bg-primary/20 px-1"
-                  aria-label={`Remover filtro ${chip.label}`}
-                  onClick={() => chip.onRemove ? chip.onRemove() : chip.keys.forEach(k => handleColumnFilter(k, undefined))}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-            <button
-              type="button"
-              className="text-primary hover:underline"
-              onClick={() => {
-                setColumnFilters({});
-                setFilterPriority([]);
-                handleAdvancedFiltersChange({});
-                setFilterStartDate("");
-                setFilterEndDate("");
-              }}
-            >
-              Limpar filtros
-            </button>
-          </div>
-        )}
-
-        {incomeFilterId !== null && (
-          <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
-            {paidByLoading && !paidBy ? (
-              <span className="text-muted-foreground">Carregando as despesas pagas com a receita…</span>
-            ) : paidBy ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-                <span>
-                  Despesas pagas com <strong>{incomeLabel(paidBy.income)}</strong>, de qualquer período
-                  ({paidBy.expenses.length} {paidBy.expenses.length === 1 ? "despesa" : "despesas"}).
-                </span>
-                <span className="tabular-nums">
-                  Receita {formatCurrency(paidBy.income.amount)} · Comprometido {formatCurrency(paidBy.committed)} ·{" "}
-                  <span className={Number(paidBy.remaining) < 0 ? "text-red-600" : "text-green-600"}>
-                    Sobra {formatCurrency(paidBy.remaining)}
-                  </span>
-                </span>
-              </div>
-            ) : (
-              <span className="text-muted-foreground">A receita escolhida não existe mais nesta área.</span>
-            )}
-          </div>
-        )}
+        {!isMobile && notices}
 
         {/* Transactions List */}
-        <Card className="p-6">
+        {!isMobile && <Card className="p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 className="text-xl font-semibold text-foreground">
               Movimentações - {activeCompetency?.name}
@@ -2084,66 +2324,7 @@ export default function TransactionsEnhanced() {
           {/* Filters — colapsável */}
           {showFilters && (
             <div className="mb-6 p-4 bg-muted rounded-lg space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">Data Inicial</label>
-                  <input
-                    type="date"
-                    value={filterStartDate}
-                    onChange={(e) => setFilterStartDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg text-foreground"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">Data Final</label>
-                  <input
-                    type="date"
-                    value={filterEndDate}
-                    onChange={(e) => setFilterEndDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg text-foreground"
-                  />
-                </div>
-                <div className="flex items-end gap-2">
-                  <Button
-                    onClick={() => {
-                      setFilterStartDate("");
-                      setFilterEndDate("");
-                      handleAdvancedFiltersChange({});
-                      setColumnFilters({});
-                      setFilterPriority([]);
-                    }}
-                    variant="outline"
-                    className="flex-1"
-                  >
-                    Limpar Filtros
-                  </Button>
-                  <FilterPriorityManager
-                    filters={columnFilters}
-                    priority={filterPriority}
-                    onPriorityChange={handleFilterPriorityChange}
-                    onFilterRemove={(columnId) => handleColumnFilter(columnId, undefined)}
-                  />
-                </div>
-              </div>
-
-              <AdvancedFilters
-                embedded
-                filters={advancedFilters}
-                onFiltersChange={handleAdvancedFiltersChange}
-                creditCards={creditCards}
-                categoryOptions={filterCategoryOptions}
-                onClearFilters={() => handleAdvancedFiltersChange({})}
-              />
-
-              <div className="flex items-center justify-between pt-2 border-t border-border">
-                <span className="text-sm font-medium text-muted-foreground">Filtros Salvos:</span>
-                <SavedFiltersSelector
-                  currentDates={{ startDate: filterStartDate, endDate: filterEndDate }}
-                  currentCriteria={advancedFilters}
-                  onApply={applySavedFilter}
-                  cardName={cardNameOf}
-                />
-              </div>
+              {filtersPanel}
             </div>
           )}
 
@@ -2329,7 +2510,7 @@ export default function TransactionsEnhanced() {
               Nenhuma movimentação nesta competência
             </p>
           )}
-        </Card>
+        </Card>}
 
         {/* Componentes de edição/exclusão individual removidos - usar seleção em lote */}
 
@@ -2446,7 +2627,7 @@ function AllocationCell({
     if (!used) return <span className="text-muted-foreground">Livre</span>;
     const left = total - used;
     const label = (
-      <span className={left < 0 ? "text-red-600" : "text-green-600"}>Sobra {formatCurrency(left)}</span>
+      <span className={left < 0 ? "text-red-400" : "text-emerald-400"}>Sobra {formatCurrency(left)}</span>
     );
     if (!onShowExpenses) return <span title={`Comprometido ${formatCurrency(used)}`}>{label}</span>;
     return (
@@ -2464,9 +2645,9 @@ function AllocationCell({
     );
   }
   if (!used) return <span className="text-muted-foreground">—</span>;
-  if (used >= total) return <span className="text-green-600">Coberta</span>;
+  if (used >= total) return <span className="text-emerald-400">Coberta</span>;
   return (
-    <span className="text-amber-600" title={`Coberto ${formatCurrency(used)} de ${formatCurrency(total)}`}>
+    <span className="text-amber-400" title={`Coberto ${formatCurrency(used)} de ${formatCurrency(total)}`}>
       Falta {formatCurrency(total - used)}
     </span>
   );

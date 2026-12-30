@@ -95,14 +95,14 @@ export function IncomeLinksEditor({
               type="number"
               step="0.01"
               min="0.01"
-              className={`input-elegant w-28 ${over ? "border-red-500 text-red-600" : ""}`}
+              className={`input-elegant w-28 ${over ? "border-red-500 text-red-400" : ""}`}
               value={link.amount}
               onChange={e => update(index, { amount: e.target.value })}
             />
             <button
               type="button"
               onClick={() => onChange(value.filter((_, i) => i !== index))}
-              className="p-2 text-muted-foreground hover:text-red-600"
+              className="p-2 text-muted-foreground hover:text-red-400"
               title="Remover vínculo"
             >
               <Trash2 className="w-4 h-4" />
@@ -121,7 +121,7 @@ export function IncomeLinksEditor({
           <Plus className="w-4 h-4" /> Vincular receita
         </button>
         {value.length > 0 && (
-          <span className={`text-xs ${missingCents < 0 ? "text-red-600" : "text-muted-foreground"}`}>
+          <span className={`text-xs ${missingCents < 0 ? "text-red-400" : "text-muted-foreground"}`}>
             <Link2 className="inline w-3 h-3 mr-1" />
             {missingCents < 0
               ? `Vínculos passam ${formatCurrency(-missingCents / 100)} do valor da despesa`
@@ -152,7 +152,7 @@ export function IncomeCommitments({ incomeId }: { incomeId: number }) {
         </div>
         <div className={`rounded-md p-2 ${remaining < 0 ? "bg-red-500/10" : "bg-green-500/10"}`}>
           <p className="text-xs text-muted-foreground">Sobra</p>
-          <p className={`font-semibold ${remaining < 0 ? "text-red-600" : "text-green-600"}`}>
+          <p className={`font-semibold ${remaining < 0 ? "text-red-400" : "text-emerald-400"}`}>
             {formatCurrency(data.remaining)}
           </p>
         </div>
@@ -170,7 +170,7 @@ export function IncomeCommitments({ incomeId }: { incomeId: number }) {
                   </span>
                 )}
               </span>
-              <span className="text-red-600 whitespace-nowrap">-{formatCurrency(l.amount)}</span>
+              <span className="text-red-400 whitespace-nowrap">-{formatCurrency(l.amount)}</span>
             </li>
           ))}
         </ul>

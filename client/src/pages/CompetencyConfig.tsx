@@ -124,7 +124,7 @@ export default function CompetencyConfig() {
                   if (/^\d+$/.test(e.target.value)) setStartDay(normalizeStartDay(Number(e.target.value)));
                 }}
               />
-              {!valid && <p className="text-red-600 text-sm mt-1">Informe um dia entre 1 e 31.</p>}
+              {!valid && <p className="text-red-400 text-sm mt-1">Informe um dia entre 1 e 31.</p>}
             </div>
             <div>
               <span className="text-sm font-medium text-foreground mb-2 block">Dia de término</span>

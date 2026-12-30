@@ -101,7 +101,7 @@ export default function Export() {
             {/* XLSX Export */}
             <div className="p-6 rounded-lg border border-border bg-muted/50 hover:bg-muted transition-all">
               <div className="flex items-center gap-3 mb-4">
-                <Sheet className="w-8 h-8 text-green-500" />
+                <Sheet className="w-8 h-8 text-emerald-400" />
                 <div>
                   <h3 className="font-semibold text-foreground">Exportar como XLSX</h3>
                   <p className="text-sm text-muted-foreground">Excel com múltiplas abas</p>
@@ -123,7 +123,7 @@ export default function Export() {
             {/* CSV Export */}
             <div className="p-6 rounded-lg border border-border bg-muted/50 hover:bg-muted transition-all">
               <div className="flex items-center gap-3 mb-4">
-                <FileText className="w-8 h-8 text-blue-500" />
+                <FileText className="w-8 h-8 text-blue-400" />
                 <div>
                   <h3 className="font-semibold text-foreground">Exportar como CSV</h3>
                   <p className="text-sm text-muted-foreground">Arquivo de texto separado por vírgula</p>
@@ -182,10 +182,10 @@ export default function Export() {
                         <span
                           className={`px-2 py-1 rounded text-xs font-medium ${
                             t.type === "income"
-                              ? "bg-green-500/10 text-green-500"
+                              ? "bg-green-500/10 text-emerald-400"
                               : t.type === "expense"
-                              ? "bg-red-500/10 text-red-500"
-                              : "bg-blue-500/10 text-blue-500"
+                              ? "bg-red-500/10 text-red-400"
+                              : "bg-blue-500/10 text-blue-400"
                           }`}
                         >
                           {t.type === "income"

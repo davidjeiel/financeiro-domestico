@@ -279,7 +279,7 @@ export default function TransactionLinksManager({
                   size="sm"
                   variant="ghost"
                   onClick={() => handleDeleteLink(index)}
-                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                  className="h-8 w-8 p-0 text-red-400 hover:text-red-400 hover:bg-red-500/10"
                 >
                   <Trash2 className="w-4 h-4" />
                 </Button>
